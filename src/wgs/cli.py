@@ -153,8 +153,16 @@ def doctor():
         tt.add_row(name, v or "[red]missing[/]")
     console.print(tt)
 
+    if cfg.releases is not None:
+        idx = cfg.releases_dir / "index.json"
+        state = "[green]found[/]" if idx.is_file() else "[yellow]no releases yet[/]"
+        console.print(f"Releases: {cfg.releases_dir}  ({state}; the dashboard, query and mcp read these)")
     ws = cfg.workspace
-    ws.mkdir(parents=True, exist_ok=True)
+    try:
+        ws.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        console.print(f"Workspace: {ws}  [yellow](not reachable: {exc}; is the drive plugged in?)[/]")
+        return
     probe = ws / ".write-test"
     try:
         probe.write_text("ok")
@@ -470,6 +478,30 @@ def mcp_cmd():
     from .mcp_server import serve
 
     serve(_cfg().releases_dir)
+
+
+@app.command("export-ancestry")
+def export_ancestry_cmd(
+    out: Path = typer.Option(None, "--out", "-o", help="File to write (default: print to stdout)."),
+    release: str = typer.Option(None, "--release", "-r", help="Release ID (default: newest)."),
+):
+    """Write ancestry shares and haplogroups as one small JSON record for other tools (e.g. a family-tree hub)."""
+    import json
+
+    from .mcp_server import ancestry
+    from .readonly import open_release
+
+    r = open_release(_cfg().releases_dir, release)
+    try:
+        text = json.dumps(ancestry(r), default=str, indent=1)
+    finally:
+        r.con.close()
+    if out:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text + "\n")
+        console.print(f"Wrote {out}")
+    else:
+        print(text)
 
 
 @app.command("export-site")

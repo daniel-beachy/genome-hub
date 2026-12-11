@@ -2,6 +2,7 @@
 [paths]
 workspace = "../wgs-data"
 search = [".."]
+# releases = "~/Library/Application Support/genome-hub/releases"  # results apart from the workspace (ADR-029)
 
 [sample]
 id = ""            # only needed when several samples are discovered

@@ -3,11 +3,15 @@
 Nothing about file locations is hard-coded. Resolution order (first wins):
 
 1. CLI flags (``--data``, ``--workspace``, ``--config``)
-2. Environment variables ``WGS_CONFIG``, ``WGS_DATA``, ``WGS_WORKSPACE``, ``WGS_KNOWLEDGE``
+2. Environment variables ``WGS_CONFIG``, ``WGS_DATA``, ``WGS_WORKSPACE``, ``WGS_KNOWLEDGE``, ``WGS_RELEASES``
 3. A TOML config file (``WGS_CONFIG`` or ``<repo>/wgs.local.toml``), including
    ``[host."<hostname>"]`` overrides so one file can serve several machines
 4. Defaults relative to the repository: search ``<repo>/..`` for inputs and use
    ``<repo>/../wgs-data`` as the workspace
+
+``[paths] releases`` puts the published releases somewhere other than ``<workspace>/releases``: the
+dashboard, ``wgs query`` and ``wgs mcp`` then work from the Mac while the workspace (raw inputs, work
+files, knowledge store) stays on an external drive that may be unplugged.
 
 Relative paths in a config file are resolved against the config file's own
 directory, so the whole ``Genomics/`` folder can move between machines and
@@ -41,6 +45,7 @@ class Config:
     host: str = ""
     knowledge: Path | None = None  # borrow another workspace's knowledge store (read-only), e.g. for the demo
     truth: dict = field(default_factory=dict)  # the VCF is a benchmark truth set, not a sequencing run (ADR-023)
+    releases: Path | None = None  # published releases, if not <workspace>/releases (e.g. on the Mac's own disk)
 
     @property
     def cache_dir(self) -> Path:
@@ -52,7 +57,7 @@ class Config:
 
     @property
     def releases_dir(self) -> Path:
-        return self.workspace / "releases"
+        return self.releases or self.workspace / "releases"
 
     @property
     def dashboard_dir(self) -> Path:
@@ -129,6 +134,7 @@ def load_config(
     external.append(ws / "external")
 
     knowledge = os.environ.get("WGS_KNOWLEDGE") or paths.get("knowledge")
+    releases = os.environ.get("WGS_RELEASES") or paths.get("releases")
     truth = dict(raw.get("truth", {}))
     for key in ("vcf", "regions"):
         if truth.get(key):
@@ -145,4 +151,5 @@ def load_config(
         host=host,
         knowledge=_resolve(knowledge, Path.cwd() if os.environ.get("WGS_KNOWLEDGE") else base) if knowledge else None,
         truth=truth,
+        releases=_resolve(releases, Path.cwd() if os.environ.get("WGS_RELEASES") else base) if releases else None,
     )

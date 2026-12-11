@@ -134,7 +134,13 @@ func listen(port int, id string) (net.Listener, string, string) {
 	return ln, fmt.Sprintf("http://%s/", ln.Addr()), ""
 }
 
-// findReleases looks for wgs-data/releases/index.json in the flag, $WGS_RELEASES, then every ancestor of the executable.
+// localReleases is where Genome Hub keeps its published results on a Mac (see wgs.local.toml's [paths] releases).
+func localReleases(home string) string {
+	return filepath.Join(home, "Library", "Application Support", "genome-hub", "releases")
+}
+
+// findReleases looks for wgs-data/releases/index.json in the flag, $WGS_RELEASES, every ancestor of the
+// executable, the working directory, then the Mac's local results folder.
 func findReleases(flagVal string) (string, error) {
 	var cands []string
 	for _, v := range []string{flagVal, os.Getenv("WGS_RELEASES")} {
@@ -155,6 +161,10 @@ func findReleases(flagVal string) (string, error) {
 	}
 	if wd, err := os.Getwd(); err == nil {
 		cands = append(cands, filepath.Join(wd, "wgs-data", "releases"))
+	}
+	// Last: the results folder on the Mac's own disk, so an app in ~/Applications works with the drive unplugged.
+	if home, err := os.UserHomeDir(); err == nil {
+		cands = append(cands, localReleases(home))
 	}
 	for _, c := range cands {
 		if st, err := os.Stat(filepath.Join(c, "index.json")); err == nil && !st.IsDir() {

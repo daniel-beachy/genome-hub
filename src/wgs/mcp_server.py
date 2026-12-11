@@ -39,6 +39,11 @@ TOOLS = [
      "pgx_genes + gene, pgs_traits + trait_id, highlights + highlight_id).",
      "inputSchema": {"type": "object", "required": ["table", "key"], "properties": {
          "table": {"type": "string", "enum": sorted(CITABLE)}, "key": {"type": "string"}}}},
+    {"name": "ancestry", "description": "Ancestry and lineages in one small, stable record (schema "
+     "genome-hub.ancestry/1) for other tools such as a family-tree hub: continental shares with their noise floors, "
+     "the nearest reference populations and which of them the method can't tell apart, and the maternal (mtDNA) "
+     "and paternal (Y) haplogroups with their tree path, quality and grades. Same as `wgs export-ancestry`.",
+     "inputSchema": {"type": "object", "properties": {}}},
     {"name": "query", "description": "Run one read-only SQL SELECT (DuckDB dialect) over the release's tables and "
      "doc_<name> views. Prefer narrow queries over dumping whole tables.",
      "inputSchema": {"type": "object", "required": ["sql"], "properties": {
@@ -49,6 +54,60 @@ TOOLS = [
 
 def _rows(cols: list[str], rows: list[tuple]) -> list[dict]:
     return [dict(zip(cols, r, strict=True)) for r in rows]
+
+
+ANCESTRY_SCHEMA = "genome-hub.ancestry/1"
+ANCESTRY_NOTES = [
+    "Shares and nearest populations measure similarity to present-day reference people, not a family history.",
+    "A share below its noise floor is not detected: reference people with none of that ancestry get as much by chance.",
+    "When the nearest population sits in a group the method can't separate, quote the whole group.",
+    "A haplogroup follows one line of ancestors (mother's mother's... or father's father's...) out of thousands.",
+]
+
+
+def _json(v):
+    if isinstance(v, str) and v[:1] in "[{":
+        try:
+            return json.loads(v)
+        except ValueError:
+            return v
+    return v
+
+
+def ancestry(r) -> dict:
+    """The ancestry tables and document of one release as one JSON-ready record (no personal identifiers)."""
+    tables = r.manifest["tables"]
+
+    def rows(sql: str, table: str | None = None) -> list[dict]:
+        if table is not None and table not in tables:
+            return []
+        return [{k: _json(v) for k, v in d.items()} for d in _rows(*select(r.con, sql, MAX_ROWS))]
+
+    doc = rows("SELECT * FROM doc_ancestry") if "ancestry" in r.docs else []
+    doc = doc[0] if doc else {}
+    nearest = doc.get("nearest") or {}
+    lines = rows("SELECT line, haplogroup, quality, call_level, evidence_level, overall, call_reasons, tool, tree, "
+                 "input, url, alternatives, path FROM haplogroups ORDER BY line", "haplogroups")
+    for h in lines:
+        h["path"] = [step["haplogroup"] for step in (h.get("path") or []) if step.get("state") == "D"]
+    return {
+        "schema": ANCESTRY_SCHEMA,
+        "release": r.id,
+        "created": r.manifest.get("created"),
+        "truth_set": r.manifest.get("truth_set"),
+        "sex": doc.get("sex"),
+        "continental": rows("SELECT name, share, noise_floor, detected, overall FROM ancestry_components "
+                            "ORDER BY share DESC", "ancestry_components"),
+        "main_group": doc.get("main"),
+        "nearest": {k: nearest.get(k) for k in ("nearest", "group", "accuracy", "evidence_level",
+                                                "evidence_reasons", "call_level", "overall", "panels")},
+        "neighbour_populations": rows(
+            "SELECT code, name, description, panel, neighbours, loo_recall, in_nearest_group, url "
+            "FROM ancestry_populations WHERE neighbours > 0 ORDER BY neighbours DESC", "ancestry_populations"),
+        "haplogroups": {h.pop("line"): h for h in lines},
+        "knowledge": doc.get("knowledge"),
+        "notes": ANCESTRY_NOTES,
+    }
 
 
 def call(releases_dir: Path, name: str, args: dict) -> object:
@@ -81,6 +140,8 @@ def call(releases_dir: Path, name: str, args: dict) -> object:
             if not found:
                 raise ValueError(f"no {table} row with {col} = {key}")
             return found
+        if name == "ancestry":
+            return ancestry(r)
         if name == "query":
             limit = max(1, min(int(args.get("limit", 200)), MAX_ROWS))
             return _rows(*select(r.con, args["sql"], limit))

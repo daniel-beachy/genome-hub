@@ -46,7 +46,7 @@ def test_handshake_and_tool_list(tmp_path):
     assert unknown["result"]["protocolVersion"] == "2025-06-18"
     assert handle(rd, {"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
     names = [t["name"] for t in handle(rd, {"jsonrpc": "2.0", "id": 1, "method": "tools/list"})["result"]["tools"]]
-    assert names == ["guide", "overview", "highlights", "result", "query"]
+    assert names == ["guide", "overview", "highlights", "result", "ancestry", "query"]
     assert handle(rd, {"jsonrpc": "2.0", "id": 2, "method": "resources/list"})["error"]["code"] == -32601
 
 
@@ -88,3 +88,32 @@ def test_serve_speaks_one_json_message_per_line(tmp_path):
     replies = [json.loads(x) for x in stdout.getvalue().splitlines()]
     assert replies == [{"jsonrpc": "2.0", "id": 1, "result": {}},
                        {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "parse error"}}]
+
+
+def test_ancestry_record_for_other_tools(tmp_path):
+    rd = _releases(tmp_path)
+    objs = rd / "objects"
+    pd.DataFrame([{"name": "European", "share": 0.98, "noise_floor": 0.1, "detected": True, "overall": "Strong"},
+                  {"name": "African", "share": 0.02, "noise_floor": 0.03, "detected": False, "overall": "Limited"}]
+                 ).to_parquet(objs / "anc.parquet")
+    path = json.dumps([{"haplogroup": "R1b", "state": "D", "marker": "M343"},
+                       {"haplogroup": "R-P312", "state": "NC", "marker": None},
+                       {"haplogroup": "R-U152", "state": "D", "marker": "S28"}])
+    pd.DataFrame([{"line": "paternal", "haplogroup": "R-U152", "quality": 1.0, "call_level": "High",
+                   "evidence_level": "Strong", "overall": "Strong", "call_reasons": ["ok"], "tool": "Yleaf",
+                   "tree": "YFull", "input": "CRAM", "url": "u", "alternatives": "[]", "path": path}]
+                 ).to_parquet(objs / "hap.parquet")
+    (objs / "ancestry.json").write_text(json.dumps({"main": "EUR", "sex": "XY", "nearest": {
+        "nearest": "CEU", "group": ["CEU", "GBR"], "accuracy": 0.8, "overall": "Limited"}}))
+    m = json.loads((rd / "r2.json").read_text())
+    m["tables"] |= {"ancestry_components": {"path": "objects/anc.parquet", "rows": 2},
+                    "haplogroups": {"path": "objects/hap.parquet", "rows": 1}}
+    m["documents"]["ancestry"] = {"path": "objects/ancestry.json"}
+    (rd / "r2.json").write_text(json.dumps(m))
+    err, text = _call(rd, "ancestry")
+    rec = json.loads(text)
+    assert not err and rec["schema"] == "genome-hub.ancestry/1" and "sample" not in rec
+    assert [c["name"] for c in rec["continental"]] == ["European", "African"]
+    assert rec["nearest"]["group"] == ["CEU", "GBR"] and rec["neighbour_populations"] == []
+    pat = rec["haplogroups"]["paternal"]
+    assert pat["path"] == ["R1b", "R-U152"]  # only derived (D) steps; uncalled ones are left out

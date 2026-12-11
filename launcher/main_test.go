@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -33,5 +35,23 @@ func TestListenReusesOnlySameData(t *testing.T) {
 	defer ln.Close()
 	if url == fmt.Sprintf("http://127.0.0.1:%d/", port) {
 		t.Fatal("other data folder: must not share the busy port")
+	}
+}
+
+func TestFindReleasesFallsBackToLocalResults(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("WGS_RELEASES", "")
+	dir := localReleases(home)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "index.json"), []byte(`{"releases":[]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(t.TempDir())
+	got, err := findReleases("")
+	if err != nil || got != dir {
+		t.Fatalf("findReleases() = %q, %v; want %q", got, err, dir)
 	}
 }

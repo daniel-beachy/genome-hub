@@ -93,3 +93,19 @@ def test_zip_of_pdfs_is_a_report_bundle(tmp_path):
     kinds = {f.path.name: (f.kind, f.meta.get("pdfs")) for f in discover(cfg).files}
     assert kinds["reports.zip"] == ("report", 2)
     assert kinds["geno.zip"][0] == "raw_genotypes"
+
+
+def test_releases_can_live_apart_from_the_workspace(tmp_path, monkeypatch):
+    """Releases on the Mac, workspace on a drive that is unplugged: query/mcp/dashboard only need the releases."""
+    monkeypatch.delenv("WGS_RELEASES", raising=False)
+    cfg_file = tmp_path / "repo" / "wgs.local.toml"
+    cfg_file.parent.mkdir(parents=True)
+    cfg_file.write_text('[paths]\nworkspace = "/Volumes/NotMounted/wgs-data"\nreleases = "../local/releases"\n')
+    cfg = load_config(config_path=cfg_file)
+    assert cfg.releases_dir == (tmp_path / "local" / "releases").resolve()
+    assert cfg.work_dir == Path("/Volumes/NotMounted/wgs-data/work")
+    monkeypatch.setenv("WGS_RELEASES", str(tmp_path / "env"))
+    assert load_config(config_path=cfg_file).releases_dir == tmp_path / "env"
+    monkeypatch.delenv("WGS_RELEASES")
+    plain = load_config(data=[str(tmp_path)], workspace=str(tmp_path / "ws"))
+    assert plain.releases_dir == tmp_path / "ws" / "releases"

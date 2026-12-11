@@ -42,12 +42,12 @@
   });
 
   const def = $derived(SECTION_DEFS.find((s) => s.id === route.tab) ?? SECTION_DEFS[0]);
-  $effect(() => { document.title = `${def.title} · Genome Dashboard`; });
+  $effect(() => { document.title = `${def.title} · Genome Hub`; });
 </script>
 
 <header>
   <div class="bar">
-    <a class="brand" href="#/overview"><img src="./favicon.svg" alt="" width="26" height="26" /><span>Genome Dashboard</span></a>
+    <a class="brand" href="#/overview"><img src="./favicon.svg" alt="" width="26" height="26" /><span>Genome Hub</span></a>
     {#if m}<span class="faint small mono sample">{m.sample}</span>{/if}
     <span class="spacer"></span>
     {#if index && index.releases.length > 1}

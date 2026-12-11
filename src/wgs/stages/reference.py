@@ -71,7 +71,7 @@ def _download(url: str, dest: Path) -> None:
         return
     tmp = dest.with_suffix(dest.suffix + ".part")
     console.print(f"Downloading {url}")
-    req = urllib.request.Request(url, headers={"User-Agent": "wgs-analysis"})
+    req = urllib.request.Request(url, headers={"User-Agent": "genome-hub"})
     with urllib.request.urlopen(req) as r, open(tmp, "ab") as fh:
         while chunk := r.read(4 << 20):
             fh.write(chunk)

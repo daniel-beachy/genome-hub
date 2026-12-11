@@ -1,5 +1,5 @@
 [workspace]
-name = "wgs-analysis"
+name = "genome-hub"
 version = "0.1.0"
 description = "Personal whole-genome exploration: portable, evidence-graded, refreshable."
 channels = ["conda-forge", "bioconda"]

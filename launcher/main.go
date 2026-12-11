@@ -1,4 +1,4 @@
-// Genome Dashboard launcher.
+// Genome Hub launcher.
 //
 // One small, dependency-free binary per platform (macOS universal, Windows x64). It embeds the
 // built viewer, finds the analysis results (wgs-data/releases) by walking up from wherever the

@@ -25,7 +25,7 @@ PAGE = "https://www.internationalgenome.org/data-portal/population/{code}"
 def _get() -> list[dict]:
     body = json.dumps({"size": 500, "query": {"match_all": {}}}).encode()
     req = urllib.request.Request(API, data=body, headers={"Content-Type": "application/json",
-                                                          "User-Agent": "wgs-analysis"})
+                                                          "User-Agent": "genome-hub"})
     with urllib.request.urlopen(req, timeout=60) as r:
         hits = json.load(r)["hits"]["hits"]
     return [h["_source"] for h in hits]

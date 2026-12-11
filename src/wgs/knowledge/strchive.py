@@ -34,7 +34,7 @@ LISTS = ["evidence", "inheritance", "association_type", "reference_motif_referen
 
 
 def _get(url: str) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": "wgs-analysis", "Accept": "application/json"})
+    req = urllib.request.Request(url, headers={"User-Agent": "genome-hub", "Accept": "application/json"})
     with urllib.request.urlopen(req, timeout=120) as r:
         return r.read()
 

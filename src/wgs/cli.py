@@ -110,7 +110,7 @@ def _short(path: Path, roots: list[Path]) -> str:
 def doctor():
     """Show what inputs were found, which sections can run, and environment health."""
     cfg = _cfg()
-    console.rule(f"[bold]wgs-analysis {__version__}[/] — doctor")
+    console.rule(f"[bold]Genome Hub {__version__}[/] — doctor")
     console.print(f"Host: [cyan]{cfg.host}[/]   Config: {cfg.config_file or '(none — using defaults)'}")
     console.print("Searching: " + ", ".join(str(p) for p in cfg.search))
     inv: Inventory = discover(cfg)
@@ -192,7 +192,7 @@ def init(force: bool = typer.Option(False, help="Overwrite an existing config.")
     inv = discover(cfg)
     search = sorted({rel(s) for s in cfg.search})
     lines = [
-        "# wgs-analysis local configuration (not committed).",
+        "# Genome Hub local configuration (not committed).",
         "# Relative paths are resolved against this file's folder, so the drive can mount anywhere.",
         "[paths]",
         f"workspace = \"{rel(cfg.workspace)}\"",

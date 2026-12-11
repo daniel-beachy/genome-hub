@@ -14,7 +14,7 @@ owner wants to get curious about their genome, not just receive verdicts.
 ```
 Genomics/
 ├── WGS/                  raw provider files (FASTQ, CRAM, VCF, CSV) — NEVER modify
-├── wgs-analysis-v1/      this repo (code, docs, viewer)
+├── genome-hub/           this repo (code, docs, viewer); on the Mac in ~/AI_PROJECTS
 └── wgs-data/             everything the pipeline produced
     └── releases/
         ├── index.json            list of releases, newest first

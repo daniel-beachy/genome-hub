@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import Upstream
 
-UA = "wgs-analysis (personal genome tool; https://github.com/daniel-beachy)"
+UA = "genome-hub (personal genome tool; https://github.com/daniel-beachy)"
 
 
 def head(url: str) -> Upstream:

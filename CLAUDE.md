@@ -1,4 +1,6 @@
-# Claude Code instructions
+# Claude Code instructions (Genome Hub)
+
+Project note: `70 Claude/AI Projects/Genome Dashboard App.md` in the Obsidian vault (see `../CLAUDE.md`).
 
 @AGENTS.md
 
@@ -8,7 +10,7 @@ Steps and their status are in `docs/PLAN.md`; every method and threshold is just
 
 ## The brief, condensed
 
-Turn one person's 30× whole genome (tellmeGen: FASTQ, CRAM, VCF, CSVs in `../WGS`) into something he can explore
+Turn one person's 30× whole genome (tellmeGen: FASTQ, CRAM, VCF, CSVs on the SSD in `Genomics/WGS`) into something he can explore
 and learn from for a decade:
 - Point at files anywhere; degrade gracefully when files or tools are missing; never require Linux-only tools.
 - A durable, portable on-disk artifact (immutable releases) and a dashboard that runs from the external drive on an
@@ -25,7 +27,7 @@ and learn from for a decade:
 ## How to work here
 
 - **The repo is public.** Never commit personal results or the sample ID; the pre-commit hook and `pixi run guard`
-  block the ID. Personal context lives outside the repo in `../wgs-notes/`. That includes docs, tests and code
+  block the ID. Personal context lives outside the repo in `~/Library/Application Support/genome-hub/notes/`. That includes docs, tests and code
   comments: never use the owner's own genes, variants or genotypes as examples or as an ADR's "first result"
   (aggregate counts are fine). The guard can't spot these, so check by eye.
 - Work in sequential steps; each ends with a checkpoint the owner reviews. Commit and push verified work without
@@ -41,8 +43,8 @@ and learn from for a decade:
 
 ## Environment
 
-- M1 Pro MacBook, 16 GB RAM, macOS; the SSD is exFAT (`._*` files appear; no symlinks; build scratch goes to
-  `$TMPDIR/wgs-build`). Data: `../wgs-data/` (knowledge store, work dirs, immutable releases); raw `../WGS/` is
+- M1 Pro MacBook, 16 GB RAM, macOS; the SSD is exFAT (`._*` files appear there; no symlinks; build scratch goes to
+  `$TMPDIR/wgs-build`). Data: SSD `Genomics/wgs-data/` (knowledge store, work dirs, older releases); raw `Genomics/WGS/` is
   read-only.
 - pixi environments in `.pixi/envs/`: `default`, `pgs` (plink2, pgscatalog-utils), `fraposa`, `cyrius`, `haplo`
   (haplogrep3, Yleaf from its GitHub tag) and `special` (SMNCopyNumberCaller, ExpansionHunter, Delly, Gauchian from
@@ -51,9 +53,13 @@ and learn from for a decade:
 - Commands: `wgs doctor`, `wgs run [--only X] [--force X]`, `wgs knowledge status|refresh [--source X]`,
   `wgs query - -f csv <<'SQL' … SQL` (stdin avoids quoting problems), `wgs audit [--only …]`,
   `pixi run build-dashboard`.
-- Dashboard: `../Genome Dashboard.app` (Go launcher serving the Svelte + DuckDB-WASM viewer, which is embedded, so
-  restart after each build). Headless:
-  `"../Genome Dashboard.app/Contents/MacOS/genome-dashboard" -port 8791 -no-browser -idle 0`, then open
+- Where things live (ADR-029): results in `~/Library/Application Support/genome-hub/` (`releases/`, `exports/`, and
+  `notes/` = the owner's private notes, which replace `../wgs-notes/`); raw data, work files and the knowledge store on
+  the SSD at `/Volumes/Daniel_SSD/Genomics/` (`WGS/`, `wgs-data/`). `wgs run` and `knowledge refresh` need the SSD;
+  query, mcp and the dashboard don't. `genome-hub` is registered as a user-scope MCP server for every session.
+- Dashboard: `~/Applications/Genome Hub.app` (Go launcher serving the Svelte + DuckDB-WASM viewer, which is embedded,
+  so restart after each build). Headless:
+  `"$HOME/Applications/Genome Hub.app/Contents/MacOS/genome-dashboard" -port 8791 -no-browser -idle 0`, then open
   `http://127.0.0.1:8791/` in the built-in browser pane (use 127.0.0.1, not localhost). Stop with `pkill -f
   "genome-dashboard -port 8791"`.
 - Stage run times: annotate ≈ 7–15 min; pgs regrade seconds (the 1000 Genomes reference scoring is hours: confirm
@@ -88,5 +94,5 @@ and learn from for a decade:
   need controlled-access regional panels and are out of scope.
 - The public demo (ADR-028): `pixi run demo` rebuilds the HG002 release, then `pixi run demo-site` exports a trimmed
   copy (truth-set releases only), uploads it as a `demo-data-<id>` release asset and deploys
-  https://daniel-beachy.github.io/wgs-analysis-v1/. The portfolio card lives in `~/AI_PROJECTS/daniel-beachy.github.io`
+  https://daniel-beachy.github.io/genome-hub/. The portfolio card lives in `~/AI_PROJECTS/daniel-beachy.github.io`
   (follow its AGENTS.md).

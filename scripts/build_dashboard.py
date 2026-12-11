@@ -1,8 +1,8 @@
-"""Build the Genome Dashboard: viewer (Svelte + DuckDB-WASM) embedded in a tiny Go launcher.
+"""Build Genome Hub: the viewer (Svelte + DuckDB-WASM) embedded in a tiny Go launcher.
 
-Outputs, placed next to the data so the drive is self-contained:
-  <Genomics>/Genome Dashboard.app   macOS, universal (Apple Silicon + Intel)
-  <Genomics>/Genome Dashboard.exe   Windows x64
+Outputs:
+  ~/Applications/Genome Hub.app   macOS, universal (Apple Silicon + Intel); reads the local results (ADR-029)
+  <out>/Genome Hub.exe            Windows x64, only with --windows (untested)
 
 Work happens in an internal scratch directory because exFAT drives cannot hold the symlinks
 that npm needs. Usage:  pixi run build-dashboard [--out DIR] [--skip-npm]
@@ -20,8 +20,8 @@ import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-APP_NAME = "Genome Dashboard"
-BUNDLE_ID = "io.github.daniel-beachy.genome-dashboard"
+APP_NAME = "Genome Hub"
+BUNDLE_ID = "io.github.daniel-beachy.genome-hub"
 
 
 def run(cmd: list[str], cwd: Path, env: dict | None = None) -> None:
@@ -74,7 +74,7 @@ def icns(png: Path, scratch: Path) -> Path:
     return out
 
 
-def build(out_dir: Path, skip_npm: bool) -> None:
+def build(out_dir: Path, skip_npm: bool, windows: bool = False) -> None:
     scratch = Path(tempfile.gettempdir()) / "wgs-build"
     scratch.mkdir(exist_ok=True)
     viewer, launcher = scratch / "viewer", scratch / "launcher"
@@ -181,8 +181,11 @@ def build(out_dir: Path, skip_npm: bool) -> None:
     shutil.rmtree(dest_app, ignore_errors=True)
     # exFAT can't store macOS extended attributes; ditto writes them as ._ files, which is fine.
     run(["ditto", "--norsrc", str(bundle), str(dest_app)], cwd=scratch)
-    shutil.copy2(bins / "win-amd64.exe", out_dir / f"{APP_NAME}.exe")
-    for p in (dest_app, out_dir / f"{APP_NAME}.exe"):
+    outputs = [dest_app]
+    if windows:
+        shutil.copy2(bins / "win-amd64.exe", out_dir / f"{APP_NAME}.exe")
+        outputs.append(out_dir / f"{APP_NAME}.exe")
+    for p in outputs:
         size = sum(f.stat().st_size for f in p.rglob("*") if f.is_file()) if p.is_dir() else p.stat().st_size
         print(f"  {p}  ({size / 1e6:.1f} MB)")
 
@@ -192,14 +195,15 @@ def main() -> None:
     ap.add_argument(
         "--out",
         type=Path,
-        default=REPO.parent,
-        help="where to put the app + exe (default: the folder containing this repo)",
+        default=Path.home() / "Applications",
+        help="where to put the app (default: ~/Applications)",
     )
+    ap.add_argument("--windows", action="store_true", help="also copy the (untested) Windows .exe to --out")
     ap.add_argument("--skip-npm", action="store_true", help="reuse installed node_modules")
     a = ap.parse_args()
     if sys.platform != "darwin":
         sys.exit("The build script currently runs on macOS (it packages the .app with lipo/codesign/iconutil).")
-    build(a.out.resolve(), a.skip_npm)
+    build(a.out.resolve(), a.skip_npm, a.windows)
 
 
 if __name__ == "__main__":

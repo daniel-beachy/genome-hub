@@ -1,6 +1,6 @@
-# wgs-analysis-v1
+# Genome Hub
 
-A personal whole-genome exploration tool. It turns a 30x WGS dataset into a fast, portable, **evidence-graded** dashboard, and it can be **refreshed** as genomic knowledge changes.
+A personal whole-genome exploration tool (formerly `wgs-analysis-v1`). It turns a 30x WGS dataset into a fast, portable, **evidence-graded** dashboard, and it can be **refreshed** as genomic knowledge changes.
 
 > **Privacy:** this repository contains code only. Genomic data, intermediate files and results live outside the repo (by default `../wgs-data/`). A pre-commit guard blocks genomic file types, large files, genotype-like rows and your sample ID.
 
@@ -8,16 +8,27 @@ A personal whole-genome exploration tool. It turns a 30x WGS dataset into a fast
 
 **New to genetics?** Start with the [friendly introduction to your genome](docs/GENETICS_PRIMER.md). It explains every term, file and report in this project, with diagrams.
 
-## How it is laid out on the drive
+## Where things live
+
+The results are small and live on the Mac; the raw data and the working files are big and stay on an external drive
+([ADR-029](docs/DECISIONS.md)):
 
 ```
-Genomics/
+~/AI_PROJECTS/genome-hub/                         this repo (code)
+~/Applications/Genome Hub.app                     the dashboard (pixi run build-dashboard)
+~/Library/Application Support/genome-hub/
+├── releases/                                     dated result releases: all the dashboard, query and mcp need
+├── exports/ancestry.json                         wgs export-ancestry, for other local tools
+└── notes/                                        private notes about the owner's results (never in git)
+
+<drive>/Genomics/
 ├── WGS/                     your provider delivery (read-only; any layout works)
-├── wgs-analysis-v1/         this repo (code)
-├── wgs-data/                workspace: caches, intermediate files, dated result releases
-├── Genome Dashboard.app     double-click on a Mac (Apple Silicon or Intel)
-└── Genome Dashboard.exe     double-click on Windows (x64)
+└── wgs-data/                workspace: caches, intermediate files, knowledge store (and older releases)
 ```
+
+`[paths] releases` in `wgs.local.toml` points at the results folder; `workspace` and `search` point at the drive.
+The dashboard, `wgs query` and `wgs mcp` work with the drive unplugged; `wgs run` and `wgs knowledge refresh` need it.
+Without `releases`, everything stays in the workspace as before, so one drive can still hold a complete setup.
 
 Nothing is tied to fixed paths. Inputs are found by **content** (VCF/CRAM headers, magic bytes) anywhere under the search folders. Paths in `wgs.local.toml` are resolved relative to the file, so the drive can be mounted anywhere. You can override paths per machine (`[host."name"]`), with environment variables (`WGS_DATA`, `WGS_WORKSPACE`, `WGS_CONFIG`) or with CLI flags (`--data`, `--workspace`, `--sample`).
 
@@ -25,7 +36,7 @@ Nothing is tied to fixed paths. Inputs are found by **content** (VCF/CRAM header
 
 ```sh
 brew install pixi            # or: curl -fsSL https://pixi.sh/install.sh | sh
-cd Genomics/wgs-analysis-v1
+cd genome-hub
 pixi install                 # creates the environment (stored on the host disk, not the exFAT drive)
 pixi run install-hooks       # enable the data-leak guard
 pixi run wgs init            # write wgs.local.toml with portable, relative paths
@@ -59,15 +70,16 @@ results responsibly (grades and reasons, not a diagnosis, ask before sensitive
 topics, never upload raw files).
 
 Assistants that speak the Model Context Protocol can read the results without a
-shell through `wgs mcp`, a read-only server over the newest release with five
+shell through `wgs mcp`, a read-only server over the newest release with six
 tools: `guide` (AGENTS.md), `overview`, `highlights`, `result` (one row by table
-and key) and `query` (one SELECT, at most 1,000 rows). It uses the same sandbox
+and key), `ancestry` (shares and haplogroups as one record) and `query` (one
+SELECT, at most 1,000 rows). It uses the same sandbox
 as `wgs query`: it can read only the releases folder, never the FASTQ, CRAM or
 VCF, and can't write anything ([ADR-027](docs/DECISIONS.md)). Claude Code
 offers it automatically in this repo (`.mcp.json`; approve it once). Elsewhere:
 
 ```bash
-claude mcp add wgs -- pixi run --manifest-path /path/to/wgs-analysis-v1/pixi.toml -q wgs mcp
+claude mcp add --scope user genome-hub -- pixi run --manifest-path /path/to/genome-hub/pixi.toml -q wgs mcp
 ```
 
 For Claude Desktop, add the same command under `mcpServers` in its
@@ -141,13 +153,13 @@ AlphaMissense and REVEL are licensed for non-commercial use, which this personal
 
 ## Opening the dashboard (any machine, nothing to install)
 
-Plug in the drive and double-click **`Genome Dashboard`** in the `Genomics` folder (`.app` on a Mac; the Windows `.exe` is built too but hasn't been tested on a Windows machine). Your browser opens on a local page (`http://127.0.0.1:8787`); the program quits by itself about a minute after you close the tab. Everything runs on your computer — no internet needed, nothing is uploaded.
+Double-click **`Genome Hub`** in `~/Applications` (no drive needed: it reads the local results). An older copy named `Genome Dashboard` may sit in the drive's `Genomics` folder and opens the drive's releases. Your browser opens on a local page (`http://127.0.0.1:8787`); the program quits by itself about a minute after you close the tab. Everything runs on your computer — no internet needed, nothing is uploaded.
 
 - **First launch on a Mac:** if macOS says it can't verify the developer, right-click the app → **Open** → **Open** (only needed once per machine). Files copied by Finder from the internet get this flag; files built locally don't.
 - **First launch on Windows:** if SmartScreen appears, click **More info → Run anyway**.
-- The launcher finds `wgs-data/releases` by looking next to and above itself, so the drive letter or mount point doesn't matter. To point it elsewhere: `"Genome Dashboard.exe" --data D:\path\to\wgs-data` (or set `WGS_RELEASES`). A log is written to the temp folder as `genome-dashboard.log`.
+- The launcher looks for `wgs-data/releases` next to and above itself, then in `~/Library/Application Support/genome-hub/releases`. To point it elsewhere: `"Genome Dashboard.exe" --data D:\path\to\wgs-data` (or set `WGS_RELEASES`). A log is written to the temp folder as `genome-dashboard.log`.
 
-**Rebuilding the dashboard** (after changing `viewer/` or `launcher/`, on the Mac): `pixi run build-dashboard`. It builds the viewer and both launchers in internal scratch space (exFAT can't hold npm's symlinks) and copies the results next to `wgs-data/`. For live development: `cd $TMPDIR/wgs-build/viewer && WGS_RELEASES=<path to wgs-data/releases> npx vite` after one build.
+**Rebuilding the dashboard** (after changing `viewer/` or `launcher/`, on the Mac): `pixi run build-dashboard`. It builds the viewer and both launchers in internal scratch space (exFAT can't hold npm's symlinks) and puts `Genome Hub.app` in `~/Applications` (`--out DIR` for elsewhere, `--windows` to also copy the untested `.exe`). For live development: `cd $TMPDIR/wgs-build/viewer && WGS_RELEASES=<path to wgs-data/releases> npx vite` after one build.
 
 ## Demo release (shareable, no personal data)
 
@@ -164,12 +176,12 @@ pixi run wgs --config config/demo.toml query                       # query the d
 Open it with the same launcher, pointed at the demo folder. It picks a different port when your own dashboard is already open, so the two never mix:
 
 ```bash
-open -a "../Genome Dashboard.app" --args -data "$PWD/../wgs-data-demo"
+open -a "Genome Hub" --args -data "/path/to/wgs-data-demo"
 ```
 
 On Windows: `"Genome Dashboard.exe" -data wgs-data-demo` from the `Genomics` folder.
 
-**Online:** the demo also runs at <https://daniel-beachy.github.io/wgs-analysis-v1/>, straight from GitHub Pages: DuckDB in the browser reads the tables with range requests, so nothing is installed and nothing is sent back. `pixi run demo-site` publishes the newest demo release there ([ADR-028](docs/DECISIONS.md)). It exports a web copy that refuses any non-demo release, leaves out a few columns (bulk REVEL and AlphaMissense scores, whose licences are non-commercial, and columns no page shows), and splits the big tables by chromosome. It then uploads the copy as a release asset (the repo itself holds no genomic data) and starts `.github/workflows/pages.yml`, which builds the viewer and deploys both. Pushing a change under `viewer/` redeploys too.
+**Online:** the demo also runs at <https://daniel-beachy.github.io/genome-hub/>, straight from GitHub Pages: DuckDB in the browser reads the tables with range requests, so nothing is installed and nothing is sent back. `pixi run demo-site` publishes the newest demo release there ([ADR-028](docs/DECISIONS.md)). It exports a web copy that refuses any non-demo release, leaves out a few columns (bulk REVEL and AlphaMissense scores, whose licences are non-commercial, and columns no page shows), and splits the big tables by chromosome. It then uploads the copy as a release asset (the repo itself holds no genomic data) and starts `.github/workflows/pages.yml`, which builds the viewer and deploys both. Pushing a change under `viewer/` redeploys too.
 
 ## About the reference genome
 

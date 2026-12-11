@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "wgs": {
+    "genome-hub": {
       "command": "pixi",
       "args": ["run", "-q", "wgs", "mcp"]
     }

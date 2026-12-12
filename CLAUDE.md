@@ -57,7 +57,8 @@ and learn from for a decade:
   `notes/` = the owner's private notes, which replace `../wgs-notes/`); raw data, work files and the knowledge store on
   the SSD at `/Volumes/Daniel_SSD/Genomics/` (`WGS/`, `wgs-data/`). `wgs run` and `knowledge refresh` need the SSD;
   query, mcp and the dashboard don't. `genome-hub` is registered as a user-scope MCP server for every session.
-- Dashboard: `~/Applications/Genome Hub.app` (Go launcher serving the Svelte + DuckDB-WASM viewer, which is embedded,
+- Dashboard: `~/Applications/Genome Hub.app`, a Swift window (`launcher/macos/GenomeHub.swift`, copied from Travel Hub's)
+  that starts the bundled Go launcher on port 5220 (it serves the Svelte + DuckDB-WASM viewer, which is embedded,
   so restart after each build). Headless:
   `"$HOME/Applications/Genome Hub.app/Contents/MacOS/genome-dashboard" -port 8791 -no-browser -idle 0`, then open
   `http://127.0.0.1:8791/` in the built-in browser pane (use 127.0.0.1, not localhost). Stop with `pkill -f

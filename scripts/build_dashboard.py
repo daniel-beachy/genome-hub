@@ -1,7 +1,8 @@
 """Build Genome Hub: the viewer (Svelte + DuckDB-WASM) embedded in a tiny Go launcher.
 
 Outputs:
-  ~/Applications/Genome Hub.app   macOS, universal (Apple Silicon + Intel); reads the local results (ADR-029)
+  ~/Applications/Genome Hub.app   macOS, universal: a Swift window (launcher/macos/GenomeHub.swift) around the
+                                  Go launcher, which serves the viewer and the local results (ADR-029)
   <out>/Genome Hub.exe            Windows x64, only with --windows (untested)
 
 Work happens in an internal scratch directory because exFAT drives cannot hold the symlinks
@@ -54,24 +55,6 @@ def icon_png(scratch: Path) -> Path:
         ["sips", "-s", "format", "png", "-Z", "1024", str(src), "--out", str(png)], check=True, capture_output=True
     )
     return png
-
-
-def icns(png: Path, scratch: Path) -> Path:
-    iconset = scratch / "AppIcon.iconset"
-    shutil.rmtree(iconset, ignore_errors=True)
-    iconset.mkdir()
-    for size in (16, 32, 128, 256, 512):
-        for scale in (1, 2):
-            px = size * scale
-            name = f"icon_{size}x{size}{'@2x' if scale == 2 else ''}.png"
-            subprocess.run(
-                ["sips", "-z", str(px), str(px), str(png), "--out", str(iconset / name)],
-                check=True,
-                capture_output=True,
-            )
-    out = scratch / "AppIcon.icns"
-    run(["iconutil", "-c", "icns", str(iconset), "-o", str(out)], cwd=scratch)
-    return out
 
 
 def build(out_dir: Path, skip_npm: bool, windows: bool = False) -> None:
@@ -149,25 +132,40 @@ def build(out_dir: Path, skip_npm: bool, windows: bool = False) -> None:
     )
 
     print("4/4 Package into", out_dir)
+    # The app is a small Swift window (launcher/macos/GenomeHub.swift, like the other hubs' apps) that starts the
+    # Go launcher bundled beside it and shows the dashboard in Safari's engine.
+    swift = scratch / "swift"
+    shutil.rmtree(swift, ignore_errors=True)
+    swift.mkdir()
+    for arch in ("arm64", "x86_64"):
+        run(["xcrun", "swiftc", "-O", "-swift-version", "5", "-target", f"{arch}-apple-macos13.0",
+             str(REPO / "launcher/macos/GenomeHub.swift"), "-o", str(swift / f"GenomeHub-{arch}")], cwd=swift)
+    run(["lipo", "-create", "-output", str(swift / "GenomeHub"), str(swift / "GenomeHub-arm64"),
+         str(swift / "GenomeHub-x86_64")], cwd=swift)
+    iconset = swift / "AppIcon.iconset"
+    run([str(swift / "GenomeHub"), "--make-icon", str(iconset)], cwd=swift)
+    run(["iconutil", "-c", "icns", str(iconset), "-o", str(swift / "AppIcon.icns")], cwd=swift)
+
     bundle = scratch / f"{APP_NAME}.app"
     shutil.rmtree(bundle, ignore_errors=True)
     (bundle / "Contents/MacOS").mkdir(parents=True)
     (bundle / "Contents/Resources").mkdir()
+    shutil.copy2(swift / "GenomeHub", bundle / "Contents/MacOS/GenomeHub")
     shutil.copy2(bins / "mac-universal", bundle / "Contents/MacOS/genome-dashboard")
-    shutil.copy2(icns(png, scratch), bundle / "Contents/Resources/AppIcon.icns")
+    shutil.copy2(swift / "AppIcon.icns", bundle / "Contents/Resources/AppIcon.icns")
     with open(bundle / "Contents/Info.plist", "wb") as fh:
         plistlib.dump(
             {
                 "CFBundleName": APP_NAME,
                 "CFBundleDisplayName": APP_NAME,
                 "CFBundleIdentifier": BUNDLE_ID,
-                "CFBundleExecutable": "genome-dashboard",
+                "CFBundleExecutable": "GenomeHub",
                 "CFBundleIconFile": "AppIcon",
                 "CFBundlePackageType": "APPL",
-                "CFBundleShortVersionString": "0.1.0",
+                "CFBundleShortVersionString": "0.2.0",
                 "CFBundleVersion": ver,
-                "LSMinimumSystemVersion": "11.0",
-                "LSUIElement": True,  # no Dock icon: it is just a local web server for the browser tab
+                "LSMinimumSystemVersion": "13.0",
+                "LSApplicationCategoryType": "public.app-category.medical",
                 "NSHighResolutionCapable": True,
             },
             fh,

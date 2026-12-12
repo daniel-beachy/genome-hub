@@ -159,7 +159,7 @@ Double-click **`Genome Hub`** in `~/Applications` (no drive needed: it reads the
 - **First launch on Windows:** if SmartScreen appears, click **More info → Run anyway**.
 - The launcher looks for `wgs-data/releases` next to and above itself, then in `~/Library/Application Support/genome-hub/releases`. To point it elsewhere: `"Genome Dashboard.exe" --data D:\path\to\wgs-data` (or set `WGS_RELEASES`). A log is written to the temp folder as `genome-dashboard.log`.
 
-**Rebuilding the dashboard** (after changing `viewer/` or `launcher/`, on the Mac): `pixi run build-dashboard`. It builds the viewer and both launchers in internal scratch space (exFAT can't hold npm's symlinks) and puts `Genome Hub.app` in `~/Applications` (`--out DIR` for elsewhere, `--windows` to also copy the untested `.exe`). For live development: `cd $TMPDIR/wgs-build/viewer && WGS_RELEASES=<path to wgs-data/releases> npx vite` after one build.
+**Rebuilding the dashboard** (after changing `viewer/` or `launcher/`, on the Mac): `pixi run build-dashboard`. It builds the viewer and both launchers in internal scratch space (exFAT can't hold npm's symlinks) and puts `Genome Hub.app` in `~/Applications`: a native window (one Swift file, `launcher/macos/GenomeHub.swift`, like the owner's other hubs) that starts the bundled Go launcher on port 5220 and shows the dashboard in Safari's engine; quitting the app stops it (`--out DIR` for elsewhere, `--windows` to also copy the untested `.exe`). For live development: `cd $TMPDIR/wgs-build/viewer && WGS_RELEASES=<path to wgs-data/releases> npx vite` after one build.
 
 ## Demo release (shareable, no personal data)
 

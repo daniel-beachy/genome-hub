@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { loadIndex, loadManifest, loadDoc, type Index, type Manifest } from './lib/data';
+  import { loadIndex, loadManifest, loadDoc, loadFindings, type Index, type Manifest } from './lib/data';
   import { route, go } from './lib/router.svelte';
   import { SECTION_DEFS } from './lib/sections';
   import Overview from './sections/Overview.svelte';
@@ -16,6 +16,7 @@
   import Brain from './sections/Brain.svelte';
   import Ancestry from './sections/Ancestry.svelte';
   import Highlights from './sections/Highlights.svelte';
+  import Findings from './sections/Findings.svelte';
 
   const PORTFOLIO = 'https://daniel-beachy.github.io';
   let theme = $state(localStorage.getItem('theme') ?? 'dark');
@@ -27,6 +28,9 @@
   let error = $state('');
   let sections = $state<any[]>([]);
   let sex = $state<string | undefined>();
+  let findings = $state<any | null>(null);
+  loadFindings().then((f) => (findings = f));
+  const navDefs = $derived(SECTION_DEFS.filter((s) => s.id !== 'findings' || findings));
 
   loadIndex().then((i) => { index = i; releaseId = i.latest ?? i.releases[0]?.id; })
     .catch((e) => (error = `Could not find any analysis results (${e}). Run the pipeline, then reopen the dashboard.`));
@@ -57,7 +61,7 @@
     <a class="small" href={PORTFOLIO} target="_blank" rel="noreferrer" title="More projects by Daniel Beachy">More projects ↗</a>
   </div>
   <nav>
-    {#each SECTION_DEFS as s}
+    {#each navDefs as s}
       <a href={`#/${s.id}`} class:active={def.id === s.id} class:soon={!s.ready} onclick={(e) => { e.preventDefault(); go(s.id); }}>{s.icon} {s.title}</a>
     {/each}
   </nav>
@@ -90,6 +94,7 @@
   {:else if def.id === 'brain' && (m.tables.brain_variants || m.tables.pgs_scores)}<Brain {m} {def} {sex} />
   {:else if def.id === 'ancestry' && (m.tables.ancestry_components || m.tables.haplogroups)}<Ancestry {m} {def} {sex} />
   {:else if def.id === 'highlights' && m.tables.highlights}<Highlights {m} {def} />
+  {:else if def.id === 'findings' && findings}<Findings doc={findings} {def} />
   {:else}<Upcoming {def} {m} status={sections.find((x) => x.id === (def.module ?? def.id))} />
   {/if}
 </main>

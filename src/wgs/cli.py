@@ -504,6 +504,25 @@ def export_ancestry_cmd(
         print(text)
 
 
+@app.command("findings")
+def findings_cmd(release: str = typer.Option(None, "--release", "-r", help="Release ID (default: newest).")):
+    """Check Claude's findings (notes/findings.md beside the releases) and publish them to the dashboard."""
+    from . import findings
+
+    rd = _cfg().releases_dir
+    doc = findings.build(rd, release)
+    if doc is None:
+        console.print(f"No findings to publish: write {findings.source(rd)} first (see ADR-026 addendum).")
+        raise typer.Exit(1)
+    for problem in doc["problems"]:
+        console.print(f"[yellow]  {problem}[/]")
+    state = "stale: a cited result changed since they were written" if doc["stale"] else "current"
+    console.print(f"Wrote {findings.output(rd)}: {len(doc['citations'])} citations checked against "
+                  f"{doc['checked_against']}, {len(doc['problems'])} problems, {state}.")
+    if doc["problems"]:
+        raise typer.Exit(1)
+
+
 @app.command("export-site")
 def export_site_cmd(out: Path = typer.Option(..., "--out", "-o", help="Folder to write; the data goes in <out>/data.")):
     """Copy the demo release as static files for a web host (truth-set releases only; ADR-028)."""

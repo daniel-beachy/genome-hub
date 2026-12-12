@@ -40,6 +40,11 @@ export function loadDoc<T = any>(m: Manifest, name: string): Promise<T | null> {
   return docCache.get(ref.path)!;
 }
 
+/** Claude's findings (`wgs findings`): beside the releases, not part of one, so they can change between runs. */
+export async function loadFindings(): Promise<any | null> {
+  try { return await getJSON('findings.json'); } catch { return null; }
+}
+
 /** The latest `wgs audit` of this release against live sources, if one has been run (not part of the release). */
 export async function loadAudit(m: Manifest): Promise<any | null> {
   try { return await getJSON(`audits/${m.id}.json`); } catch { return null; }

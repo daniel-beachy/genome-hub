@@ -23,7 +23,8 @@ GUIDE = Path(__file__).resolve().parents[2] / "AGENTS.md"
 INSTRUCTIONS = ("Read-only access to one person's whole-genome analysis (a dated release of graded results). "
                 "Call `guide` before discussing results and follow it: give each result's grade and reasons, "
                 "separate the science from the genotype call, ask before sensitive topics, never present anything "
-                "as a diagnosis, and quote only the rows you need. Start with `highlights`.")
+                "as a diagnosis, and quote only the rows you need. Start with `highlights`; `findings` is an AI's "
+                "ranked reading of them.")
 
 TOOLS = [
     {"name": "guide", "description": "How to read and talk about these results: every table and column, the "
@@ -43,6 +44,12 @@ TOOLS = [
      "genome-hub.ancestry/1) for other tools such as a family-tree hub: continental shares with their noise floors, "
      "the nearest reference populations and which of them the method can't tell apart, and the maternal (mtDNA) "
      "and paternal (Y) haplogroups with their tree path, quality and grades. Same as `wgs export-ancestry`.",
+     "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "findings", "description": "Claude's findings: an AI-written, ranked list of what matters most in this "
+     "genome (what may affect the person's life, what is good to know, what is unusual, longevity) plus a dated "
+     "findings log. Opinion, not a result: each item cites results as table:key, checked against the newest "
+     "release (`stale` = a cited result changed since). Quote the cited rows and their grades, not the wording. "
+     "To add to it, see ADR-026's addendum: edit notes/findings.md beside the releases, then run `wgs findings`.",
      "inputSchema": {"type": "object", "properties": {}}},
     {"name": "query", "description": "Run one read-only SQL SELECT (DuckDB dialect) over the release's tables and "
      "doc_<name> views. Prefer narrow queries over dumping whole tables.",
@@ -113,6 +120,10 @@ def ancestry(r) -> dict:
 def call(releases_dir: Path, name: str, args: dict) -> object:
     if name == "guide":
         return GUIDE.read_text() if GUIDE.exists() else INSTRUCTIONS
+    if name == "findings":
+        from . import findings
+
+        return findings.load(releases_dir) or {"findings": None, "note": "No findings have been written yet."}
     r = open_release(releases_dir)
     try:
         if name == "overview":

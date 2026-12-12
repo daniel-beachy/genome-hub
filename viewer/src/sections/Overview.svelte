@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Index, Manifest } from '../lib/data';
-  import { loadDoc } from '../lib/data';
+  import { loadDoc, loadFindings } from '../lib/data';
   import { compact, dateTime, int } from '../lib/format';
   import { SECTION_DEFS } from '../lib/sections';
   import { go } from '../lib/router.svelte';
@@ -10,7 +10,9 @@
 
   let { m, index }: { m: Manifest; index: Index } = $props();
   const load = $derived(Promise.all([loadDoc(m, 'qc'), loadDoc(m, 'sections'), loadDoc(m, 'coverage'), loadDoc(m, 'knowledge'), loadDoc(m, 'annotate')]));
-  const tiles = SECTION_DEFS.filter((s) => s.id !== 'overview');
+  let hasFindings = $state(false);
+  loadFindings().then((f) => (hasFindings = !!f));
+  const tiles = $derived(SECTION_DEFS.filter((s) => s.id !== 'overview' && (s.id !== 'findings' || hasFindings)));
 </script>
 
 {#await load then [qc, sections, cov, know, ann]}

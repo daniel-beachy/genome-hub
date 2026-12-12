@@ -1,5 +1,8 @@
 """Claude's take (Step 11): an AI-written reading of the highlights, published as a clearly labelled opinion.
 
+Since 2026-12-11 the same rules check **Claude's findings** (`findings.py`, ADR-026 addendum), which replaced the
+take in the dashboard; `build` here does the parsing and citation checks for both.
+
 The take is the one place in a release where the words are not produced by a rule (ADR-026). It is written in a
 Claude Code session into the private workspace (`<workspace>/notes/take.md`), never into this public repo, and the
 pipeline holds it to three rules before it is shown:
@@ -23,7 +26,9 @@ from pathlib import Path
 import duckdb
 
 CITE = re.compile(r"\[\[([a-z_]+):([^\]]+)\]\]")
-INLINE = re.compile(r"\[\[([a-z_]+):([^\]]+)\]\]|\*\*(.+?)\*\*|\*(.+?)\*")
+# A citation, a link to an outside source (https only; for context the release doesn't hold), bold, italic. Italic
+# text must start with a letter, so star alleles (CYP2C19 *2/*2) keep their asterisks.
+INLINE = re.compile(r"\[\[([a-z_]+):([^\]]+)\]\]|\[([^\[\]]+)\]\((https://[^)\s]+)\)|\*\*(.+?)\*\*|(?<![\w*])\*([A-Za-z][^*]*?)\*(?![\w*])")
 
 # table -> (key column, title expression, columns whose change makes a take stale, page that shows it)
 CITABLE = {
@@ -38,6 +43,13 @@ CITABLE = {
     "cnv_events": ("event_id", "array_to_string(genes, ', ')", ["status", "overall"], "'health'"),
     "ancestry_components": ("superpop", "name", ["detected"], "'ancestry'"),
     "haplogroups": ("line", "haplogroup", ["haplogroup"], "'ancestry'"),
+    "blood_group": ("system", "system || ' ' || coalesce(result, '')", ["result", "overall"], "'traits'"),
+    # One allele by position (chrom:pos:ref:alt), for a variant no finding table holds (e.g. a longevity SNP).
+    "annotations": ("chrom || ':' || pos || ':' || ref || ':' || alt",
+                    "coalesce(gene, '') || ' ' || coalesce(rsid, chrom || ':' || pos)", ["gt"], "'variants'"),
+    # A readable stretch (chrom:start), to back up "no variant here" with "and it was readable".
+    "callable": ("chrom || ':' || start", "'readable region ' || chrom || ':' || start || '-' || \"end\"",
+                 ["state"], "'qc'"),
 }
 
 
@@ -58,15 +70,17 @@ def _front(text: str) -> tuple[dict, str]:
 
 
 def inline(text: str) -> list[dict]:
-    """Text, bold, italic and citation segments: the only inline formatting a take may use."""
+    """Text, bold, italic, link and citation segments: the only inline formatting a take may use."""
     out, at = [], 0
     for m in INLINE.finditer(text):
         if m.start() > at:
             out.append({"t": "text", "v": text[at:m.start()]})
         if m.group(1):
             out.append({"t": "cite", "ref": f"{m.group(1)}:{m.group(2)}"})
+        elif m.group(3):
+            out.append({"t": "a", "v": m.group(3), "href": m.group(4)})
         else:
-            out.append({"t": "b" if m.group(3) else "i", "v": m.group(3) or m.group(4)})
+            out.append({"t": "b" if m.group(5) else "i", "v": m.group(5) or m.group(6)})
         at = m.end()
     if at < len(text):
         out.append({"t": "text", "v": text[at:]})
@@ -103,15 +117,22 @@ def _rows(con, table: Path, spec: tuple, keys: list[str]) -> dict[str, dict]:
 
 
 def build(file: Path, tables: dict[str, Path],
-          tables_of: Callable[[str | None], dict[str, Path] | None]) -> dict | None:
+          tables_of: Callable[[str | None], dict[str, Path] | None], free_after: str | None = None) -> dict | None:
     """The take document for a release, or None when no take has been written. `tables_of(release_id)` gives
-    the tables of the release the take was written for (None if that release is unknown)."""
+    the tables of the release the take was written for (None if that release is unknown). Blocks after a heading
+    that starts with `free_after` (Claude's findings: "Findings log") need not cite anything."""
     if not file.exists():
         return None
     meta, body = _front(file.read_text())
     written_for_tables = tables_of(meta.get("written_for"))
     bl = blocks(body)
-    problems = [f"Cites nothing: “{b['raw'][:80]}…”" for b in bl if b["type"] != "h" and not CITE.search(b["raw"])]
+    free = False
+    for b in bl:
+        if b["type"] == "h":
+            free = bool(free_after) and b["text"].lower().startswith(free_after.lower())
+        b["free"] = free
+    problems = [f"Cites nothing: “{b['raw'][:80]}…”" for b in bl
+                if b["type"] != "h" and not b["free"] and not CITE.search(b["raw"])]
     refs = sorted({f"{t}:{k}" for b in bl if b["type"] != "h" for t, k in CITE.findall(b["raw"])})
     con = duckdb.connect()
     found: dict[str, dict] = {}
@@ -138,6 +159,7 @@ def build(file: Path, tables: dict[str, Path],
                           **({k2: row[k2] for k2 in ("title", "page", "overall")} if row else {})})
     for b in bl:
         b.pop("raw", None)
+        b.pop("free", None)
     return {"author": meta.get("author", "Claude"), "written": meta.get("written"),
             "written_for": meta.get("written_for"), "blocks": bl, "citations": citations, "problems": problems,
             "stale": any(c["changed"] for c in citations) or written_for_tables is None}

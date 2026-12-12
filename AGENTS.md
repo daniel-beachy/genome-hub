@@ -49,7 +49,7 @@ SQL
 Options: `-f table|csv|json`, `--limit N` (default 200), `--release <id>`.
 If you reach this project over MCP instead (`wgs mcp`, ADR-027), the same
 read-only access comes as tools: `guide` (this file), `overview`, `highlights`,
-`result` (one row by table and key), `ancestry` (shares and haplogroups as one
+`result` (one row by table and key), `findings` (Claude's ranked reading, see §3), `ancestry` (shares and haplogroups as one
 record, also `wgs export-ancestry`) and `query` (one SELECT).
 JSON documents are available as views named `doc_<name>` (e.g. `doc_qc`,
 `doc_changes`). If `pixi` is unavailable, read the Parquet files with any
@@ -146,11 +146,15 @@ Ancestry is similarity to present-day reference people, not a family history: qu
 
 The release also has a `checks` document (`checks.json`): automatic self-checks. If any failed, say so before relying on the rows they name.
 
-A release may have a `take` document (`doc_take`): **Claude's take**, an AI-written reading of the highlights
-(ADR-026). It is opinion, not a finding: each paragraph cites results as `[[table:key]]`, the pipeline checks that
-every citation exists, and `stale` is true when a cited result has changed since it was written. Quote the cited
-rows and their grades, not the take's wording. To write or update one, see ADR-026 (it lives outside the repo, in
-`<workspace>/notes/take.md`).
+**Claude's findings** (`findings.json` beside the releases; the `findings` MCP tool; the dashboard's "Claude's
+findings" page) are an AI-written, ranked reading of the results (health and care, longevity, planning children,
+good to know, unusual) with a dated "Findings log" (ADR-026 addendum). They are opinion, not findings in the
+grading sense: each point cites results as `[[table:key]]`, `wgs findings` checks every citation against the newest
+release, and `stale` is true when a cited result changed since they were written. Quote the cited rows and their
+grades, not the wording. To update them after answering a question that adds something worth keeping: edit
+`notes/findings.md` beside the releases (`~/Library/Application Support/genome-hub/notes/`), add a dated line to
+the log, run `pixi run -q wgs findings` and fix any problem it prints. Older releases may also carry a `take`
+document (`doc_take`), which the findings replaced.
 
 ## 4. Documents to lean on
 

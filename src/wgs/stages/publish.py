@@ -27,7 +27,7 @@ from pathlib import Path
 
 import duckdb
 
-from .. import __version__, highlights, take
+from .. import __version__, findings, highlights
 from .. import evidence as ev
 from ..checks import run as run_checks
 from ..diff import diff, summarise
@@ -378,8 +378,7 @@ def _input_paths(ctx: Context) -> list[Path]:
         except Exception:
             continue
         paths += [p for p in ins if p.exists()]
-    extra = [p for p in [take.path(ctx.cfg.workspace)] if p.exists()]
-    return sorted(set(paths) | set(_documents(ctx).values()) | set(extra))
+    return sorted(set(paths) | set(_documents(ctx).values()))
 
 
 def _highlights(rd: Path, tables: dict) -> None:
@@ -394,13 +393,6 @@ def _highlights(rd: Path, tables: dict) -> None:
     con.close()
     tables["highlights"] = {**obj, "description": "Highlights: the notable results from every section, ranked "
                             "Strong to Limited, each pointing at the row it came from"}
-
-
-def _tables_of(rd: Path, rid: str | None) -> dict[str, Path] | None:
-    m = rd / str(rid) / "manifest.json"
-    if not rid or not m.exists():
-        return None
-    return {k: rd / v["path"] for k, v in json.loads(m.read_text())["tables"].items()}
 
 
 def build(ctx: Context) -> dict:
@@ -419,13 +411,6 @@ def build(ctx: Context) -> dict:
     _highlights(rd, tables)
 
     documents = {}
-    opinion = take.build(take.path(ctx.cfg.workspace), {k: rd / v["path"] for k, v in tables.items()},
-                         lambda rid: _tables_of(rd, rid))
-    if opinion:
-        for problem in opinion["problems"]:
-            console.print(f"[yellow]  Claude's take: {problem}[/]")
-        text = take.to_json(opinion)
-        documents["take"] = _put_object(rd, "take", _key("take", text), "json", lambda dest: dest.write_text(text))
     for name, src in _documents(ctx).items():
         key = _key(name, hashlib.sha256(src.read_bytes()).hexdigest())
         documents[name] = _put_object(rd, name, key, src.suffix.lstrip("."),
@@ -480,6 +465,13 @@ def build(ctx: Context) -> dict:
                                  "summary": changes["summary"]})
     index["latest"] = rid
     write_json(idx_file, index)
+    # Claude's findings live beside the releases; re-check them against this one so the dashboard shows when a
+    # cited result has changed (ADR-026 addendum).
+    if not ctx.cfg.truth and (opinion := findings.build(rd, rid)):
+        for problem in opinion["problems"]:
+            console.print(f"[yellow]  Claude's findings: {problem}[/]")
+        if opinion["stale"]:
+            console.print("[yellow]  Claude's findings cite results that changed: review them (wgs findings).[/]")
     return {"release": rid, "new": True, "tables": {k: v["rows"] for k, v in tables.items()}}
 
 

@@ -18,8 +18,10 @@ The results are small and live on the Mac; the raw data and the working files ar
 ~/Applications/Genome Hub.app                     the dashboard (pixi run build-dashboard)
 ~/Library/Application Support/genome-hub/
 ├── releases/                                     dated result releases: all the dashboard, query and mcp need
+│   └── findings.json                             Claude's findings, checked and published by wgs findings
 ├── exports/ancestry.json                         wgs export-ancestry, for other local tools
-└── notes/                                        private notes about the owner's results (never in git)
+└── notes/                                        private notes about the owner's results (never in git),
+                                                  including findings.md, the source of Claude's findings
 
 <drive>/Genomics/
 ├── WGS/                     your provider delivery (read-only; any layout works)

@@ -1,6 +1,6 @@
 <script lang="ts">
-  // Highlights: the notable results from every section, strongest evidence first (ADR-025), then Claude's take,
-  // an AI-written reading of them that is labelled as opinion (ADR-026).
+  // Highlights: the notable results from every section, strongest evidence first (ADR-025). The AI-written reading
+  // of them is its own page, Claude's findings (ADR-026 addendum).
   import type { Manifest } from '../lib/data';
   import type { SectionDef } from '../lib/sections';
   import { SECTION_DEFS } from '../lib/sections';
@@ -12,7 +12,6 @@
   import Card from '../components/Card.svelte';
   import Term from '../components/Term.svelte';
   import AbsRisk from '../components/AbsRisk.svelte';
-  import Take from '../components/Take.svelte';
   import AskAI from '../components/AskAI.svelte';
   import { highlightItem } from '../lib/askai';
 
@@ -109,8 +108,6 @@
       </div>
     {/if}
   </Card>
-
-  <Take {m} />
 
   <Card title="How highlights are picked" subtitle="Fixed rules over the graded results, so the same data always gives the same highlights.">
     <ul class="small rules">

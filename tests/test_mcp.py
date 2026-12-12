@@ -46,7 +46,7 @@ def test_handshake_and_tool_list(tmp_path):
     assert unknown["result"]["protocolVersion"] == "2025-06-18"
     assert handle(rd, {"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
     names = [t["name"] for t in handle(rd, {"jsonrpc": "2.0", "id": 1, "method": "tools/list"})["result"]["tools"]]
-    assert names == ["guide", "overview", "highlights", "result", "ancestry", "query"]
+    assert names == ["guide", "overview", "highlights", "result", "ancestry", "findings", "query"]
     assert handle(rd, {"jsonrpc": "2.0", "id": 2, "method": "resources/list"})["error"]["code"] == -32601
 
 

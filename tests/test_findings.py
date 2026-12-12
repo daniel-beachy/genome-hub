@@ -81,3 +81,13 @@ def test_uncited_text_outside_the_log_is_a_problem(tmp_path):
     findings.source(rd).parent.mkdir(parents=True)
     findings.source(rd).write_text(FINDINGS.replace("## Findings log", "A claim with no source.\n\n## Findings log"))
     assert findings.build(rd)["problems"][0].startswith("Cites nothing")
+
+
+def test_a_cited_table_that_lost_its_columns_is_a_problem_not_a_crash(tmp_path):
+    rd = tmp_path / "releases"
+    _release(rd, "r1", "Intermediate")
+    pd.DataFrame({"line": ["maternal"]}).to_parquet(rd / "objects" / "r1" / "callable.parquet")  # no chrom/start
+    findings.source(rd).parent.mkdir(parents=True)
+    findings.source(rd).write_text(FINDINGS)
+    doc = findings.build(rd)
+    assert any(p.startswith("Can't read table callable") for p in doc["problems"])

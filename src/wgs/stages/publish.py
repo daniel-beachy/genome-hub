@@ -467,7 +467,12 @@ def build(ctx: Context) -> dict:
     write_json(idx_file, index)
     # Claude's findings live beside the releases; re-check them against this one so the dashboard shows when a
     # cited result has changed (ADR-026 addendum).
-    if not ctx.cfg.truth and (opinion := findings.build(rd, rid)):
+    try:
+        opinion = None if ctx.cfg.truth else findings.build(rd, rid)
+    except Exception as exc:  # the release is already published; findings must never fail it
+        opinion = None
+        console.print(f"[yellow]  Claude's findings couldn't be checked: {exc}[/]")
+    if opinion:
         for problem in opinion["problems"]:
             console.print(f"[yellow]  Claude's findings: {problem}[/]")
         if opinion["stale"]:

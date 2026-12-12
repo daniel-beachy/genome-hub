@@ -142,10 +142,13 @@ def build(file: Path, tables: dict[str, Path],
         if t not in CITABLE:
             problems += [f"Can't cite table {t}: {t}:{k}" for k in keys]
             continue
-        if t in tables:
-            found |= {f"{t}:{k}": v for k, v in _rows(con, tables[t], CITABLE[t], keys).items()}
-        if written_for_tables and t in written_for_tables:
-            before |= {f"{t}:{k}": v for k, v in _rows(con, written_for_tables[t], CITABLE[t], keys).items()}
+        try:  # a table that lost its columns (a stage that ran without its tools) is a problem, not a crash
+            if t in tables:
+                found |= {f"{t}:{k}": v for k, v in _rows(con, tables[t], CITABLE[t], keys).items()}
+            if written_for_tables and t in written_for_tables:
+                before |= {f"{t}:{k}": v for k, v in _rows(con, written_for_tables[t], CITABLE[t], keys).items()}
+        except duckdb.Error as exc:
+            problems.append(f"Can't read table {t}: {str(exc).splitlines()[0]}")
     con.close()
     citations = []
     for r in refs:

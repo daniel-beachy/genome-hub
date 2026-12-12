@@ -305,6 +305,11 @@ def classify_repeat(alleles: list[int], upper: list[int], ref_count: int, pure: 
         return "no_thresholds", "Low"
     if bmax is not None and pmin <= bmax:
         return "no_thresholds", "Low"  # inconsistent ranges in the source: do not classify
+    if to_clinical(ref_count, ref_count, pure, bmax) >= pmin:
+        # The reference genome itself would be "in the disease range": the catalogue region counts something other
+        # than the disease allele (e.g. an insertion-type locus whose region is the surrounding TTTTA repeat), so
+        # the threshold can't be applied to this count (STRchive 2.30 FAME8_RAI1: reference 20, pathogenic >= 9).
+        return "no_thresholds", "Low"
     conv = [to_clinical(a, ref_count, pure, bmax) for a in alleles]
     conv_hi = [to_clinical(h, ref_count, pure, bmax) for h in upper]
     reference_like = pure > 0 and all(abs(a - ref_count) <= 1 for a in alleles)

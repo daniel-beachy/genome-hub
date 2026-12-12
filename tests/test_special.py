@@ -191,3 +191,8 @@ def test_panel_exons_breaks_ties_the_same_way_every_time(tmp_path, monkeypatch):
 
     picks = {e["transcript"] for _ in range(5) for e in special.panel_exons(St())}
     assert picks == {"ENST00000367318"}
+
+
+def test_a_threshold_the_reference_genome_already_meets_is_not_applied():
+    t = {"benign_max": None, "intermediate_min": None, "pathogenic_min": 9}
+    assert special.classify_repeat([11, 22], [11, 22], 20, 0, t) == ("no_thresholds", "Low")

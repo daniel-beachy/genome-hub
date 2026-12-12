@@ -50,7 +50,7 @@ and learn from for a decade:
   (haplogrep3, Yleaf from its GitHub tag) and `special` (SMNCopyNumberCaller, ExpansionHunter, Delly, Gauchian from
   its GitHub tag). Illumina's callers are pinned to their pre-December-2022 releases (Apache-2.0/GPL-3.0; ADR-021).
 - Local config `wgs.local.toml` (git-ignored) holds paths and the sample ID; template `config/wgs.example.toml`.
-- Commands: `wgs doctor`, `wgs run [--only X] [--force X]`, `wgs knowledge status|refresh [--source X]`,
+- Commands: `wgs doctor`, `wgs run [--only X] [--force X]`, `wgs knowledge status|refresh [--source X]`, `wgs knowledge check [--notify]` (newer upstream knowledge? no drive needed; runs monthly via launchd, ADR-030), `wgs findings` (publish Claude's findings),
   `wgs query - -f csv <<'SQL' … SQL` (stdin avoids quoting problems), `wgs audit [--only …]`,
   `pixi run build-dashboard`.
 - Where things live (ADR-029): results in `~/Library/Application Support/genome-hub/` (`releases/`, `exports/`, and

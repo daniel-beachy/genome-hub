@@ -111,6 +111,8 @@ Interpretation uses public databases downloaded to `wgs-data/knowledge/`. Your v
 ```bash
 pixi run wgs refresh                          # the routine: update the knowledge, re-run, publish (about 20 minutes)
 pixi run wgs knowledge status                 # which versions you have and when they were checked
+pixi run wgs knowledge check                  # which sources have newer data than your results (no drive, no download)
+pixi run wgs knowledge schedule               # run that check monthly and alert through Mac Hub (ADR-030)
 pixi run wgs knowledge refresh                # only download sources that changed upstream (about 4 GB the first time)
 pixi run wgs knowledge refresh --source clinvar --pin clinvar=20251006   # reproduce an archived ClinVar
 pixi run wgs run                              # re-annotate and publish; a new release only if something changed

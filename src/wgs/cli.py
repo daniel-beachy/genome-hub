@@ -370,6 +370,71 @@ def knowledge_refresh(
         raise typer.Exit(1)
 
 
+@knowledge_app.command("check")
+def knowledge_check(notify: bool = typer.Option(False, "--notify", help="Also tell Mac Hub (status file, and an "
+                                                "alert when a source that matters has newer data).")):
+    """Is there newer knowledge than your newest release used? Needs no drive and downloads nothing."""
+    from .knowledge import updates
+
+    rd = _cfg().releases_dir
+    result = updates.check(rd)
+    t = Table(title=f"Knowledge in release {result['release']} vs upstream now")
+    for c in ("source", "in your results", "upstream now", "state"):
+        t.add_column(c)
+    colour = {"newer": "yellow", "same": "green", "unknown": "dim", "failed": "red"}
+    for s in result["sources"]:
+        t.add_row(s["title"], str(s["in_release"]), s.get("upstream_date") or "",
+                  f"[{colour[s['state']]}]{s['state']}[/]" + ("" if s["matters"] or s["state"] != "newer"
+                                                             else " (minor)"))
+    console.print(t)
+    report = rd.parent / "knowledge-check.md"
+    report.write_text(updates.report(result))
+    (rd.parent / "knowledge-check.json").write_text(json.dumps(result, indent=1))
+    console.print(f"Report: {report}")
+    if notify:
+        alert = updates.notify(result, Path.home(), report)
+        console.print("Mac Hub alert sent." if alert else "Nothing that matters is newer: no alert.")
+
+
+SCHEDULE_LABEL = "io.github.daniel-beachy.genome-hub.knowledge-check"
+
+
+@knowledge_app.command("schedule")
+def knowledge_schedule(remove: bool = typer.Option(False, help="Remove the monthly check instead.")):
+    """Run `wgs knowledge check --notify` monthly (1st of the month, 10 AM; launchd catches up after sleep)."""
+    import plistlib
+    from datetime import date
+
+    plist = Path.home() / "Library" / "LaunchAgents" / f"{SCHEDULE_LABEL}.plist"
+    domain = f"gui/{os.getuid()}"
+    subprocess.run(["launchctl", "bootout", f"{domain}/{SCHEDULE_LABEL}"], capture_output=True)
+    if remove:
+        if plist.exists():
+            trash = Path.home() / ".Trash" / f"genome-hub-knowledge-check-{date.today()}"
+            trash.mkdir(parents=True, exist_ok=True)
+            shutil.move(plist, trash / plist.name)
+            console.print(f"Removed the monthly check; its plist is in {trash}. "
+                          "Remove its row from Mac Hub's jobs list.")
+        return
+    repo = Path(__file__).resolve().parents[2]
+    pixi = shutil.which("pixi") or "/opt/homebrew/bin/pixi"
+    log = Path.home() / "Library" / "Logs" / "genome-hub-knowledge-check.log"
+    cmd = f"'{pixi}' run --manifest-path '{repo / 'pixi.toml'}' -q wgs knowledge check --notify"
+    plist.parent.mkdir(parents=True, exist_ok=True)
+    with open(plist, "wb") as fh:
+        plistlib.dump({"Label": SCHEDULE_LABEL, "ProgramArguments": ["/bin/bash", "-c", cmd],
+                       "WorkingDirectory": str(repo), "StartCalendarInterval": {"Day": 1, "Hour": 10, "Minute": 0},
+                       "EnvironmentVariables": {"PATH": f"{Path(pixi).parent}:/usr/bin:/bin:/usr/sbin:/sbin"},
+                       "StandardOutPath": str(log), "StandardErrorPath": str(log), "ProcessType": "Background"},
+                      fh)
+    r = subprocess.run(["launchctl", "bootstrap", domain, str(plist)], capture_output=True, text=True)
+    if r.returncode:
+        console.print(f"[red]launchctl bootstrap failed: {r.stderr.strip()}[/]")
+        raise typer.Exit(1)
+    console.print(f"Scheduled monthly ({plist}); log: {log}. "
+                  f"Run now with: launchctl kickstart {domain}/{SCHEDULE_LABEL}")
+
+
 # Refreshing these can change which polygenic scores are selected, and a new score means hours of scoring the
 # 1000 Genomes reference panel, so `wgs refresh` leaves them alone unless asked (Step 10).
 SLOW_SOURCES = ("pgs_catalog", "pgs_reference")

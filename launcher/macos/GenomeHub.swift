@@ -12,6 +12,9 @@ import WebKit
 struct Config {
   let server: String
   let data: String?
+  let repo: String?
+  let workspace: String?
+  let pixi: String?
   let port: Int
   let log: String
 
@@ -24,6 +27,9 @@ struct Config {
     return Config(
       server: Bundle.main.path(forAuxiliaryExecutable: "genome-dashboard") ?? "",
       data: value("GHData"),
+      repo: value("GHRepo"),
+      workspace: value("GHWorkspace"),
+      pixi: value("GHPixi"),
       port: Int(value("GHPort") ?? "") ?? 5220,
       log: value("GHLog") ?? NSHomeDirectory() + "/Library/Logs/genome-hub-app.log"
     )
@@ -146,6 +152,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     process.executableURL = URL(fileURLWithPath: config.server)
     process.arguments = ["-port", String(config.port), "-no-browser", "-idle", "0"]
       + (config.data.map { ["-data", $0] } ?? [])
+      + (config.repo.map { ["-repo", $0] } ?? [])
+      + (config.workspace.map { ["-workspace", $0] } ?? [])
+      + (config.pixi.map { ["-pixi", $0] } ?? [])
     process.currentDirectoryURL = URL(fileURLWithPath: NSHomeDirectory())
     process.standardOutput = log
     process.standardError = log

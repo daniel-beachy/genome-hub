@@ -57,6 +57,19 @@ def icon_png(scratch: Path) -> Path:
     return png
 
 
+def sync_paths() -> dict:
+    try:
+        sys.path.insert(0, str(REPO / "src"))
+        from wgs.config import load_config
+
+        cfg = load_config()
+        pixi = shutil.which("pixi") or "/opt/homebrew/bin/pixi"
+        return {"GHRepo": str(REPO), "GHWorkspace": str(cfg.workspace), "GHPixi": pixi}
+    except Exception as exc:  # no local config: the app still works, without Sync
+        print(f"  (no Sync button: {exc})")
+        return {}
+
+
 def build(out_dir: Path, skip_npm: bool, windows: bool = False) -> None:
     scratch = Path(tempfile.gettempdir()) / "wgs-build"
     scratch.mkdir(exist_ok=True)
@@ -167,6 +180,9 @@ def build(out_dir: Path, skip_npm: bool, windows: bool = False) -> None:
                 "LSMinimumSystemVersion": "13.0",
                 "LSApplicationCategoryType": "public.app-category.medical",
                 "NSHighResolutionCapable": True,
+                # For the dashboard's Sync button (ADR-030 addendum): where to run `wgs refresh`, and the drive
+                # folder whose presence means the raw data is plugged in.
+                **sync_paths(),
             },
             fh,
         )

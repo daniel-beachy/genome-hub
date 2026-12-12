@@ -38,6 +38,9 @@ func main() {
 	port := flag.Int("port", preferredPort, "port to try first")
 	noBrowser := flag.Bool("no-browser", false, "do not open a browser")
 	idle := flag.Duration("idle", 75*time.Second, "exit this long after the last browser heartbeat (0 = never)")
+	repo := flag.String("repo", "", "genome-hub repo, to run `wgs refresh` from the dashboard (Mac app only)")
+	workspace := flag.String("workspace", "", "workspace on the drive; sync is offered while it exists")
+	pixi := flag.String("pixi", "/opt/homebrew/bin/pixi", "pixi executable")
 	flag.Parse()
 	setupLog()
 
@@ -73,6 +76,14 @@ func main() {
 	if releases != "" {
 		mux.Handle("/data/", http.StripPrefix("/data/", dataHandler(releases)))
 	}
+	sy := &syncer{repo: *repo, workspace: *workspace, pixi: *pixi, releases: releases}
+	mux.HandleFunc("/api/sync", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			sy.start(w, r)
+		} else {
+			sy.status(w, r)
+		}
+	})
 	sub, _ := fs.Sub(appFS, "app")
 	mux.Handle("/", noStore(http.FileServerFS(sub)))
 

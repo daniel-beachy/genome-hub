@@ -17,6 +17,7 @@
   import Ancestry from './sections/Ancestry.svelte';
   import Highlights from './sections/Highlights.svelte';
   import Findings from './sections/Findings.svelte';
+  import SyncBanner from './components/SyncBanner.svelte';
 
   const PORTFOLIO = 'https://daniel-beachy.github.io';
   let theme = $state(localStorage.getItem('theme') ?? 'dark');
@@ -65,6 +66,7 @@
       <a href={`#/${s.id}`} class:active={def.id === s.id} class:soon={!s.ready} onclick={(e) => { e.preventDefault(); go(s.id); }}>{s.icon} {s.title}</a>
     {/each}
   </nav>
+  <SyncBanner />
   {#if m?.truth_set}
     <div class="demo" role="note">
       <strong>Demo</strong>

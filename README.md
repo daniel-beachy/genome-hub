@@ -212,6 +212,8 @@ Each dashboard section declares the inputs it **requires** and the inputs that *
 
 `special` (about 5 minutes) re-reads what a VCF can't show from the CRAM: *SMN1*/*SMN2* copy number (SMNCopyNumberCaller), *GBA1* (Gauchian), repeat-expansion disease loci (ExpansionHunter against STRchive's ranges), HLA disease associations (T1K types against a quoted, curated table), blood group (ABO, RhD) and deletions/duplications in the 84 ACMG genes (Delly plus GC-corrected exon depth, compared with gnomAD-SV). It also writes the "how your genome compares" counts. The tools live in their own environment: `pixi install -e special`. Illumina's callers are pinned to their last Apache-2.0 releases (see ADR-021). Needs the `strchive` knowledge source. Design: [ADR-021](docs/DECISIONS.md).
 
+`phase` (about 15 minutes, then seconds while its regions stay the same) reads which chromosome copy each change is on, for genes where the dashboard shows two heterozygous changes (findings or medicine positions), with WhatsHap: same copy, different copies, or not linked. It reuses its phased VCF while the regions stay the same. Environment: `pixi install -e phase`. Design: [ADR-031](docs/DECISIONS.md).
+
 ### Ancestry and haplogroups
 
 `recount` (under a minute) goes back to the raw reads in the CRAM at every position a finding or a medicine result rests on and counts which version each read shows, separately from the variant caller. Where the reads fit a different genotype the finding's call drops to Low; weak, unclear or look-alike-region support caps it at Medium. Design: [ADR-022](docs/DECISIONS.md).

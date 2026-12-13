@@ -75,15 +75,19 @@ class GwasCatalog(Source):
         chain = Chain(fetch(CHAIN, scratch / "chain.gz", upstream[1].size))
         rows = []
         for f in feat:
-            hits = con.execute("""SELECT * FROM a WHERE rsid = ? AND mapped_trait = ? AND mlog10p >= ?
+            # Match on the trait's ontology ID, which survives renames (EFO/OBA renamed "alcohol consumption
+            # quality" to "... characteristic" in Nov 2026); the curated name stays the row's label.
+            hits = con.execute("""SELECT * FROM a WHERE rsid = ? AND mapped_trait_uri = ? AND mlog10p >= ?
                                   ORDER BY (effect_allele IN ('A','C','G','T')) DESC, mlog10p DESC""",
-                               [f["rsid"], f["mapped_trait"], GWS]).fetchdf().to_dict("records")
+                               [f["rsid"], f["mapped_trait_uri"], GWS]).fetchdf().to_dict("records")
             if not hits:
-                raise ValueError(f"{f['rsid']} / {f['mapped_trait']}: no genome-wide significant association")
+                raise ValueError(f"{f['rsid']} / {f['mapped_trait']} ({f['mapped_trait_uri']}): "
+                                 "no genome-wide significant association")
             b = hits[0]
             lifted = chain.lift(f"chr{b['chrom38']}", int(b["pos38"])) if b["pos38"] else None
             rows.append({**{k: f[k] for k in ("rsid", "mapped_trait", "label", "section", "body_system")},
-                         "mapped_trait_uri": b["mapped_trait_uri"], "gene": b["gene"],
+                         "mapped_trait_uri": b["mapped_trait_uri"], "mapped_trait_now": b["mapped_trait"],
+                         "gene": b["gene"],
                          "chrom38": b["chrom38"], "pos38": int(b["pos38"]) if b["pos38"] else None,
                          "chrom37": lifted[0].removeprefix("chr") if lifted else None,
                          "pos37": lifted[1] if lifted else None,

@@ -48,7 +48,7 @@ and learn from for a decade:
   read-only.
 - pixi environments in `.pixi/envs/`: `default`, `pgs` (plink2, pgscatalog-utils), `fraposa`, `cyrius`, `haplo`
   (haplogrep3, Yleaf from its GitHub tag) and `special` (SMNCopyNumberCaller, ExpansionHunter, Delly, Gauchian from
-  its GitHub tag). Illumina's callers are pinned to their pre-December-2022 releases (Apache-2.0/GPL-3.0; ADR-021).
+  its GitHub tag) and `phase` (WhatsHap). Illumina's callers are pinned to their pre-December-2022 releases (Apache-2.0/GPL-3.0; ADR-021).
 - Local config `wgs.local.toml` (git-ignored) holds paths and the sample ID; template `config/wgs.example.toml`.
 - Commands: `wgs doctor`, `wgs run [--only X] [--force X]`, `wgs knowledge status|refresh [--source X]`, `wgs knowledge check [--notify]` (newer upstream knowledge? no drive needed; runs monthly via launchd, ADR-030), `wgs findings` (publish Claude's findings),
   `wgs query - -f csv <<'SQL' … SQL` (stdin avoids quoting problems), `wgs audit [--only …]`,
@@ -64,7 +64,7 @@ and learn from for a decade:
   `http://127.0.0.1:8791/` in the built-in browser pane (use 127.0.0.1, not localhost). Stop with `pkill -f
   "genome-dashboard -port 8791"`.
 - Stage run times: annotate ≈ 7–15 min; pgs regrade seconds (the 1000 Genomes reference scoring is hours: confirm
-  first); ancestry ≈ 40 s; special ≈ 5 min; publish ≈ 10 s.
+  first); ancestry ≈ 40 s; phase ≈ 15 min (seconds when its regions don't change); special ≈ 5 min; publish ≈ 10 s.
 - Pace work to the Pro plan: check `get_usage` at step boundaries and stop at committed points.
 
 ## Gotchas

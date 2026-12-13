@@ -149,3 +149,17 @@ def test_match_batches_cap_and_cover(tmp_path):
     assert sorted(f for b in batches for f in b) == sorted(files)
     assert all(sum(Path(f).stat().st_size for f in b) <= 320 or len(b) == 1 for b in batches)
     assert len(batches) == 3
+
+
+def test_featured_traits_are_matched_by_ontology_id():
+    # Trait names get renamed (EFO "alcohol consumption quality" -> "... characteristic", Nov 2026), which made
+    # the whole GWAS refresh fail; the ontology ID is the stable key.
+    import csv
+    from pathlib import Path
+
+    from wgs.knowledge import gwas
+
+    with open(gwas.GWAS_FEATURED, newline="", encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    assert rows and all(r["mapped_trait_uri"].startswith("http") and "," not in r["mapped_trait_uri"] for r in rows)
+    assert "mapped_trait_uri = ?" in Path(gwas.__file__).read_text(encoding="utf-8")

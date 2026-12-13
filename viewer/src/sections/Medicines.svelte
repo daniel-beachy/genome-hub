@@ -12,6 +12,7 @@
   import Card from '../components/Card.svelte';
   import ClaimList from '../components/ClaimList.svelte';
   import Explain from '../components/Explain.svelte';
+  import PhasePairs from '../components/PhasePairs.svelte';
   import Term from '../components/Term.svelte';
 
   let { m, def }: { m: Manifest; def: SectionDef } = $props();
@@ -240,6 +241,10 @@
         <p>Pharmacogenes are described by named versions called <Term t="Star allele" label="star alleles" />: <span class="mono">*1</span> is usually the typical one, other numbers are specific combinations of variants. You have two copies, so your result is a pair — a <Term t="Diplotype" label="diplotype" /> such as <span class="mono">*1/*4</span>.</p>
         <p>Most genes can be read straight from your variant list. Three can’t: <strong>CYP2D6</strong> has a near-identical neighbour (CYP2D7) and is often duplicated or deleted, so it needs copy-number counting from the raw reads (<Term t="Cyrius" />); <strong>HLA</strong> genes have thousands of versions and need a dedicated typer (<Term t="T1K" />); <strong>MT-RNR1</strong> sits in mitochondrial DNA. These are passed to PharmCAT as <Term t="Outside call" label="outside calls" />.</p>
       </Explain>
+    </Card>
+
+    <Card title="Which copy each change is on" subtitle="A star allele is a set of changes on one copy. Where you have two or more changes in a medicine gene, reads that cover them show which sit together.">
+      <PhasePairs {m} sections={['pgx']} />
     </Card>
 
     <Card title="Medicines" subtitle="Every published guideline that matches your genotypes">

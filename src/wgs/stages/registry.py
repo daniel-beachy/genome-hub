@@ -10,6 +10,7 @@ from . import (
                genotypes,
                pgs,
                pgx,
+               phase,
                publish,
                qc,
                reads,
@@ -41,5 +42,6 @@ STAGES = [
     recount.STAGE,
     benchmark.STAGE,
     secondcall.STAGE,
+    phase.STAGE,
     publish.STAGE,
 ]

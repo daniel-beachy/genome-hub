@@ -42,6 +42,7 @@ from . import (
     genotypes,
     pgs,
     pgx,
+    phase,
     qc,
     reads,
     recount,
@@ -293,6 +294,9 @@ TABLES: list[tuple[str, str, Callable[[Context], list[Path]], Callable[[Context]
     ("second_caller", "1", lambda c: [secondcall.out_table(c)], _file_sql(secondcall.out_table),
      "Second caller: variants bcftools found in your reads (ACMG exons and medicine positions) that the VCF lacks, "
      "with what a re-count of the reads says, GIAB's hard-to-sequence reasons and any ClinVar record"),
+    ("phasing", "1", lambda c: [phase.out_table(c)], _file_sql(phase.out_table),
+     "Phasing: each pair of your heterozygous changes in one gene (findings and medicine positions), and whether "
+     "reads put them on the same chromosome copy, on different copies, or can't link them (WhatsHap)"),
     ("benchmark_sites", "1", lambda c: [benchmark.out_sites(c)], _file_sql(benchmark.out_sites),
      "Accuracy benchmark: the read re-count at GIAB HG002's true variants and at ClinVar variants HG002 lacks, with "
      "the verdict for the right claim and for each wrong one (public reference data, not your genome)"),
@@ -322,6 +326,7 @@ def _documents(ctx: Context) -> dict[str, Path]:
         "recount": recount.out_summary(ctx),
         "benchmark": benchmark.out_summary(ctx),
         "secondcall": secondcall.out_summary(ctx),
+        "phasing": phase.out_summary(ctx),
     }
     return {k: v for k, v in docs.items() if v.exists()}
 

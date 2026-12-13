@@ -93,12 +93,19 @@ statsmodels = ">=0.14"
 [feature.special.pypi-dependencies]
 gauchian = { git = "https://github.com/Illumina/Gauchian", tag = "v1.0.2" }
 
+# Read-backed phasing (ADR-031): WhatsHap (MIT) works out which heterozygous variants share a chromosome copy from
+# reads that cover two of them. Own environment so its Python and pysam pins stay apart.
+[feature.phase.dependencies]
+python = "3.12.*"
+whatshap = ">=2.8,<3"
+
 [environments]
 cyrius = { features = ["cyrius"], no-default-feature = true }
 pgs = { features = ["pgs"], no-default-feature = true }
 fraposa = { features = ["fraposa"], no-default-feature = true }
 haplo = { features = ["haplo"], no-default-feature = true }
 special = { features = ["special"], no-default-feature = true }
+phase = { features = ["phase"], no-default-feature = true }
 
 [tasks]
 wgs = "python -m wgs"

@@ -9,6 +9,7 @@
   import Card from '../components/Card.svelte';
   import ClaimList from '../components/ClaimList.svelte';
   import SpecialGenes from '../components/SpecialGenes.svelte';
+  import PhasePairs from '../components/PhasePairs.svelte';
   import Explain from '../components/Explain.svelte';
   import Term from '../components/Term.svelte';
 
@@ -73,6 +74,9 @@
     <ClaimList {m} section="carrier" onrows={(r) => (rows = r)} empty="No carrier findings: none of your variants is a known pathogenic variant in a recessive gene." />
   </Card>
 
+  <Card title="Two changes in one gene" subtitle="Your VCF can’t say whether two changes in one gene sit on the same copy or on different ones. Reads that cover both can; the primer explains why that matters for recessive genes.">
+    <PhasePairs {m} sections={['carrier', 'health', 'mixed']} />
+  </Card>
   <Card title="Genes that need special tools" subtitle="Two common carrier genes have a near-identical twin elsewhere in the genome, so the standard VCF can’t read them. Specialised callers re-read them from your reads by counting copies and the few letters that tell the twins apart.">
     <SpecialGenes {m} />
   </Card>

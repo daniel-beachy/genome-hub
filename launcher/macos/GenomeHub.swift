@@ -382,45 +382,62 @@ func drawIcon(_ size: CGFloat) {
     ending: NSColor(srgbRed: 0x1c / 255, green: 0x20 / 255, blue: 0x27 / 255, alpha: 1))!
     .draw(in: shape, angle: 90)
 
-  // The double helix from the dashboard's favicon: two strands crossing, with base-pair rungs between them.
-  let blue = NSColor(srgbRed: 0x38 / 255, green: 0xbd / 255, blue: 0xf8 / 255, alpha: 1)
+  // A minimal double helix (Dan's pick, option A9 of 2026-12-12): one turn, open ends, tilted -30°, a bright and a
+  // dim strand in the hub accent, each passing over the other in turn with a small gap where they cross.
   let pink = NSColor(srgbRed: 0xf4 / 255, green: 0x72 / 255, blue: 0xb6 / 255, alpha: 1)
-  let rung = NSColor(srgbRed: 0x94 / 255, green: 0xa3 / 255, blue: 0xb8 / 255, alpha: 0.85)
+  let dimPink = NSColor(srgbRed: 0x7a / 255, green: 0x3d / 255, blue: 0x61 / 255, alpha: 1)
+  let gap = NSColor(srgbRed: 0x16 / 255, green: 0x19 / 255, blue: 0x1e / 255, alpha: 1)  // the background's middle
   let w = body.width
   // Drawn on a 100-unit grid with y down, centered on the body.
   func p(_ x: CGFloat, _ y: CGFloat) -> NSPoint {
-    NSPoint(x: body.midX + (x - 50) * w / 100, y: body.midY + (50 - y) * w / 100)
+    NSPoint(x: body.minX + x * w / 100, y: body.maxY - y * w / 100)
   }
-  let top: CGFloat = 18, bottom: CGFloat = 82, amp: CGFloat = 17, turns: CGFloat = 1.25
-  func x(_ y: CGFloat, _ phase: CGFloat) -> CGFloat {
-    50 + amp * sin((y - top) / (bottom - top) * turns * 2 * .pi + phase)
-  }
-  for i in 0..<7 {
-    let y = top + 5 + CGFloat(i) * (bottom - top - 10) / 6
-    let a = x(y, 0), b = x(y, .pi)
-    guard abs(a - b) > 6 else { continue }
-    let line = NSBezierPath()
-    line.move(to: p(min(a, b) + 3, y))
-    line.line(to: p(max(a, b) - 3, y))
-    line.lineWidth = w * 0.028
-    line.lineCapStyle = .round
-    rung.setStroke()
-    line.stroke()
-  }
-  for (phase, color) in [(CGFloat.pi, pink), (0, blue)] {
-    let strand = NSBezierPath()
-    var y = top
-    strand.move(to: p(x(y, phase), y))
-    while y < bottom {
-      y = min(y + 0.5, bottom)
-      strand.line(to: p(x(y, phase), y))
+  let top: CGFloat = 22, bottom: CGFloat = 78, amp: CGFloat = 15, turns: CGFloat = 1, width: CGFloat = 7.5
+  func angle(_ y: CGFloat) -> CGFloat { (y - top) / (bottom - top) * turns * 2 * .pi + .pi / 2 }
+  func strand(_ phase: CGFloat, _ y0: CGFloat, _ y1: CGFloat) -> NSBezierPath {
+    let path = NSBezierPath()
+    var y = y0
+    path.move(to: p(50 + amp * sin(angle(y) + phase), y))
+    while y < y1 {
+      y = min(y + 0.25, y1)
+      path.line(to: p(50 + amp * sin(angle(y) + phase), y))
     }
-    strand.lineWidth = w * 0.065
-    strand.lineCapStyle = .round
-    strand.lineJoinStyle = .round
-    color.setStroke()
-    strand.stroke()
+    path.lineJoinStyle = .round
+    return path
   }
+  NSGraphicsContext.saveGraphicsState()
+  let tilt = NSAffineTransform()
+  tilt.translateX(by: body.midX, yBy: body.midY)
+  tilt.rotate(byDegrees: -30)
+  tilt.translateX(by: -body.midX, yBy: -body.midY)
+  tilt.concat()
+  let colors = [pink, dimPink]
+  for (i, phase) in [CGFloat(0), .pi].enumerated() {
+    let path = strand(phase, top, bottom)
+    path.lineWidth = width * w / 100
+    path.lineCapStyle = .round
+    colors[i].setStroke()
+    path.stroke()
+  }
+  // The strands cross where sin(angle) = 0; the strand on top alternates from one crossing to the next.
+  let span = (bottom - top) / (turns * 2) * 0.32
+  var k = 1
+  while true {
+    let y = top + (CGFloat(k) * .pi - .pi / 2) / (turns * 2 * .pi) * (bottom - top)
+    if y > bottom { break }
+    let over = k % 2, phase: CGFloat = over == 0 ? 0 : .pi
+    let piece = strand(phase, max(top, y - span), min(bottom, y + span))
+    piece.lineWidth = (width + 4.5) * w / 100
+    piece.lineCapStyle = .butt
+    gap.setStroke()
+    piece.stroke()
+    piece.lineWidth = width * w / 100
+    piece.lineCapStyle = .round
+    colors[over].setStroke()
+    piece.stroke()
+    k += 1
+  }
+  NSGraphicsContext.restoreGraphicsState()
 }
 
 func makeIcon(_ dir: String) -> Int32 {

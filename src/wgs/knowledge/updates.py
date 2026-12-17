@@ -94,7 +94,7 @@ def report(result: dict) -> str:
                      if s["id"] in SLOW else "" if s["matters"] else " (doesn't change findings on its own)")
                   for s in newer]
         lines += ["", "To bring your results up to date (plug in the drive; about 20 minutes):", "",
-                  "    cd ~/AI_PROJECTS/genome-hub", "    pixi run wgs refresh", "",
+                  "    cd ~/projects/genome-hub", "    pixi run wgs refresh", "",
                   "Then open Genome Hub: \"What changed\" lists what moved, and Claude's findings turn amber where a "
                   "cited result changed."]
     else:

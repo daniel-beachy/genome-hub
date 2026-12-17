@@ -14,7 +14,7 @@ The results are small and live on the Mac; the raw data and the working files ar
 ([ADR-029](docs/DECISIONS.md)):
 
 ```
-~/AI_PROJECTS/genome-hub/                         this repo (code)
+~/projects/genome-hub/                         this repo (code)
 ~/Applications/Genome Hub.app                     the dashboard (pixi run build-dashboard)
 ~/Library/Application Support/genome-hub/
 ├── releases/                                     dated result releases: all the dashboard, query and mcp need

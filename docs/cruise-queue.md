@@ -42,3 +42,15 @@ Nobody can answer questions during these runs. Everything needed is in the repo.
 **Leave out:** new results for Traits and Ancestry on the sample genome. Those need the Mac and its drive.
 
 **Size:** 7%.
+
+## Genome Hub: bugs found by a code check (Dec 22)
+
+**Goal:** Highlights leaves out nothing important, and private or odd-chromosome results read correctly. These are in the Python code (`src/wgs/`), so they don't touch the redesign. Do B1 to B3 after G2, since the owner's next release picks them up whichever look it has. All three were reproduced by calling the functions with made-up rows. Test with made-up rows only.
+
+| Id | Item | Done when | Size |
+|---|---|---|---|
+| B1 | **Highlights drops the most serious medicine genes.** ADR-025 lists every medicine gene whose class isn't normal, but `NOT_NORMAL` in `highlights.py` and the classes `_pheno_class` (`stages/pgx.py`) really returns don't match. A made-up G6PD "Deficient" gets class `deficien`, an HLA "*57:01 positive" and an MT-RNR1 "increased risk of aminoglycoside-induced hearing loss" get `risk`, and RYR1 "Malignant Hyperthermia Susceptibility" gets `other`. None becomes a highlight, while "Poor Metabolizer" does. Add `deficien` and `risk`, give RYR1's wording (and G6PD "Variable") a class of its own, and correct the list in ADR-025 | A test feeds one row of each phenotype above through `_pheno_class` and the highlights SQL: all of them appear, and "Normal" and "*57:01 negative" don't | 0.5 |
+| B2 | **What changed shows a sensitive result once it's gone.** `results()` in `diff.py` reads `sensitive` from the new release only, so a row that was removed comes out `sensitive: false`. A made-up adult-onset repeat locus, present before and missing now, is listed by name with its old status, not masked until revealed. Use the new row's flag, else the old one's, and treat a table with no flag as today | A test removes a sensitive repeat row between two made-up releases and it stays `sensitive: true` | 0.2 |
+| B3 | **X and mitochondrial variants get the wrong copy count in words.** A caller that writes `1/1` for the single X of an XY person (`docs/GENETICS_PRIMER.md` says most do) is read as "two copies (both chromosomes)" and "both copies of the gene are affected". A mitochondrial variant reads the same way, or as "one copy (on your single X chromosome)" when written `1`. Use the chromosome and the sample's genetic sex in `_statement` (`stages/annotate.py`), `copies` and `role` (`evidence.py`), leaving out the shared ends of X and Y; mitochondrial variants need their own words. The grade doesn't change | Tests on made-up X, X shared-end, Y and MT variants for XX, XY and unknown sex | 0.5 |
+
+**Size:** 1.5%.

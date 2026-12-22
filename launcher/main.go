@@ -87,7 +87,7 @@ func main() {
 	sub, _ := fs.Sub(appFS, "app")
 	mux.Handle("/", noStore(http.FileServerFS(sub)))
 
-	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Handler: guard(ln.Addr().(*net.TCPAddr).Port, mux), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatal(err)
@@ -106,6 +106,25 @@ func main() {
 			return
 		}
 	}
+}
+
+// guard refuses every request that isn't addressed to this computer on our port, or that another site's page sent.
+// Listening on 127.0.0.1 is not enough: a site can point its own name there and read the answers.
+func guard(port int, next http.Handler) http.Handler {
+	hosts := map[string]bool{}
+	origins := map[string]bool{"": true} // plain page loads and same-page reads send no Origin
+	for _, name := range []string{"127.0.0.1", "localhost"} {
+		host := fmt.Sprintf("%s:%d", name, port)
+		hosts[host] = true
+		origins["http://"+host] = true
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !hosts[r.Host] || !origins[r.Header.Get("Origin")] {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // dataHeader tells a second launcher which data folder a running instance serves.

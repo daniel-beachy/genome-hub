@@ -811,12 +811,12 @@ def documents(sex: str) -> dict[str, dict | list]:
         },
         "secondcall": {
             "matched": 100,
-            "only_bcftools": 1,
+            "only_bcftools": 2,
             "only_vcf": 2,
             "only_vcf_by_kind": {"indel": 1},
-            "verdicts": {"reads_support": 1},
-            "population": {"reads_support": {"rare": 1}},
-            "clinvar_pathogenic": 0,
+            "verdicts": {"reads_support": 2},
+            "population": {"reads_support": {"rare": 2}},
+            "clinvar_pathogenic": 1,
         },
         "knowledge": {
             "evidence_model": "5",

@@ -117,10 +117,10 @@
     <p class="muted">Loading your genome…</p>
   {:else if missing}<Missing {m} {qc} status={sections} focus={route.tab === 'missing' ? '' : def.id} />
   {:else if def.id === 'overview'}<Overview {m} index={index!} />
-  {:else if def.id === 'qc'}<QC {m} />
-  {:else if def.id === 'changes'}<Changes {m} index={index!} />
-  {:else if def.id === 'variants'}<Variants {m} {sex} />
-  {:else if def.id === 'sql'}<Sql {m} />
+  {:else if def.id === 'qc'}<QC {m} {def} />
+  {:else if def.id === 'changes'}<Changes {m} {def} index={index!} />
+  {:else if def.id === 'variants'}<Variants {m} {def} {sex} />
+  {:else if def.id === 'sql'}<Sql {m} {def} />
   {:else if def.id === 'learn'}<Learn {theme} />
   {:else if def.id === 'pgx' && m.tables.pgx_genes}<Medicines {m} {def} />
   {:else if def.id === 'health' && m.tables.claims}<Health {m} {def} {sex} />

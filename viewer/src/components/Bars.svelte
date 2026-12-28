@@ -1,7 +1,9 @@
 <script lang="ts">
   export interface Bar { label: string; value: number; color?: string; note?: string }
   let { data, height = 180, fmt = (v: number) => String(v), yLabel = '', rotate = false }: { data: Bar[]; height?: number; fmt?: (v: number) => string; yLabel?: string; rotate?: boolean } = $props();
-  const W = 600;
+  // Drawn at the width it is shown at, so the labels keep their size in a narrow column.
+  let box = $state(0);
+  const W = $derived(Math.max(box, 240));
   const pad = $derived({ l: 46, r: 8, t: 10, b: rotate ? 46 : 26 });
   const max = $derived(Math.max(...data.map((d) => d.value), 0) || 1);
   const bw = $derived((W - pad.l - pad.r) / Math.max(data.length, 1));
@@ -9,6 +11,7 @@
   const ticks = $derived([0, 0.5, 1].map((f) => f * max));
 </script>
 
+<div bind:clientWidth={box}>
 <svg viewBox="0 0 {W} {height}" class="chart" role="img" aria-label={yLabel}>
   {#each ticks as t}
     <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} class="grid" />
@@ -27,9 +30,10 @@
   {/each}
   {#if yLabel}<text x="10" y={pad.t + (height - pad.t - pad.b) / 2} transform="rotate(-90 10 {pad.t + (height - pad.t - pad.b) / 2})" text-anchor="middle" class="tick">{yLabel}</text>{/if}
 </svg>
+</div>
 
 <style>
   .chart { width: 100%; height: auto; display: block; }
   .grid { stroke: var(--border); stroke-width: 1; }
-  .tick { fill: var(--faint); font-size: 11px; }
+  .tick { fill: var(--faint); font-size: 12px; }
 </style>

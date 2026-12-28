@@ -2,7 +2,9 @@
   // Simple line/area chart. `band` shades an x-range (e.g. the expected window).
   let { points, height = 180, xFmt = (v: number) => String(v), yFmt = (v: number) => String(v), xLabel = '', yLabel = '', yMin = undefined, yMax = undefined, color = 'var(--accent)', marker = undefined }:
     { points: [number, number][]; height?: number; xFmt?: (v: number) => string; yFmt?: (v: number) => string; xLabel?: string; yLabel?: string; yMin?: number; yMax?: number; color?: string; marker?: { x: number; label: string } } = $props();
-  const W = 600;
+  // Drawn at the width it is shown at, so the labels keep their size in a narrow column.
+  let box = $state(0);
+  const W = $derived(Math.max(box, 240));
   const pad = { l: 50, r: 10, t: 10, b: 34 };
   const xs = $derived(points.map((p) => p[0]));
   const ys = $derived(points.map((p) => p[1]));
@@ -16,6 +18,7 @@
   const xt = $derived([0, 0.25, 0.5, 0.75, 1].map((f) => x0 + f * (x1 - x0)));
 </script>
 
+<div bind:clientWidth={box}>
 <svg viewBox="0 0 {W} {height}" class="chart" role="img" aria-label={yLabel}>
   {#each yt as t}
     <line x1={pad.l} x2={W - pad.r} y1={sy(t)} y2={sy(t)} class="grid" />
@@ -31,10 +34,11 @@
   {#if xLabel}<text x={(W + pad.l) / 2} y={height - 3} text-anchor="middle" class="tick">{xLabel}</text>{/if}
   {#if yLabel}<text x="11" y={(height - pad.b) / 2} transform="rotate(-90 11 {(height - pad.b) / 2})" text-anchor="middle" class="tick">{yLabel}</text>{/if}
 </svg>
+</div>
 
 <style>
   .chart { width: 100%; height: auto; display: block; }
   .grid { stroke: var(--border); stroke-width: 1; }
-  .tick { fill: var(--faint); font-size: 11px; }
+  .tick { fill: var(--faint); font-size: 12px; }
   .mk { fill: var(--accent-2); }
 </style>

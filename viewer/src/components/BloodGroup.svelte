@@ -31,7 +31,7 @@
     <div><p class="big">Blood group <strong>{abo?.result ?? 'not determined'} {rh?.result ?? ''}</strong></p>
       <p class="small faint">A fun one to check: if you have ever given blood or had a blood test card, it should say the same.</p></div>
   </div>
-  <div class="grid cols-2">
+  <div class="grid cols-2 systems">
     {#each rows as r (r.system)}
       <div class="sys">
         <div class="head"><strong>{r.system}</strong><span class="pills"><span class="pill {CALL_PILL[r.call_level]}">Call {r.call_level}</span><span class="pill {OVERALL_PILL[r.overall]}">{r.overall}</span></span></div>
@@ -46,10 +46,11 @@
 
 <style>
   .top { display: flex; gap: 14px; align-items: center; margin-bottom: 10px; }
-  .badge { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 1.6rem; font-weight: 800; background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--text); }
+  .badge { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 1.6rem; font-weight: 700; font-stretch: 100%; background: color-mix(in srgb, var(--mark) 18%, transparent); color: var(--text); }
   .badge sup { font-size: 1rem; }
   .big { font-size: 1.1rem; margin: 0; }
-  .sys { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+  .sys { border-top: 1px solid var(--border); padding: 10px 0 0; }
+  .systems { column-gap: 32px; }
   .head { display: flex; gap: 8px; align-items: baseline; }
   .pills { margin-left: auto; display: flex; gap: 6px; }
   p { margin: 6px 0; }

@@ -139,7 +139,7 @@
           <button onclick={() => jump('why')}><b>{Object.keys(ch.knowledge).length}</b>knowledge sources updated</button>
           <button disabled={!listed} onclick={() => jump('findings')}><b>+{cc.added ?? 0}</b>new findings</button>
           <button disabled={!listed} onclick={() => jump('findings')}><b>−{cc.removed ?? 0}</b>findings no longer reported</button>
-          <button disabled={!listed} onclick={() => jump('findings')}><b>{cc.regraded ?? cc.changed ?? 0}</b>findings regraded{cc.regraded != null ? ` · ${int(cc.changed - cc.regraded)} wording updates` : ''}</button>
+          <button disabled={!listed} onclick={() => jump('findings')}><b>{cc.regraded ?? cc.changed ?? 0}</b>findings regraded{cc.regraded != null ? ` · ${int(cc.changed - cc.regraded)} wording update${cc.changed - cc.regraded === 1 ? '' : 's'}` : ''}</button>
           <button disabled={!ch.reclassified.count} onclick={() => jump('reclassified')}><b>{int(ch.reclassified.count)}</b>ClinVar reclassifications</button>
         </div>
 
@@ -169,7 +169,7 @@
               {#each ch.claims.added as r}{@render change('new', r, ch, data.k)}{/each}
               {#each ch.claims.removed as r}{@render change('gone', r, ch, data.k)}{/each}
               {#if reworded.length}
-                <li><button aria-expanded={showReworded} onclick={() => (showReworded = !showReworded)}>{showReworded ? 'Hide' : 'Show'} {int(cc.changed - (cc.regraded ?? 0))} wording-only updates</button>
+                <li><button aria-expanded={showReworded} onclick={() => (showReworded = !showReworded)}>{showReworded ? 'Hide' : 'Show'} {int(cc.changed - (cc.regraded ?? 0))} wording-only update{cc.changed - (cc.regraded ?? 0) === 1 ? '' : 's'}</button>
                   <span class="faint"> — same grade, but ClinVar's text changed (e.g. a condition renamed or a new lab submission).</span></li>
                 {#if showReworded}{#each reworded as r}{@render change('reworded', r, ch, data.k)}{/each}{/if}
               {/if}
@@ -216,7 +216,7 @@
                 </table>{/if}
               </div>
             </div>
-            {#if ch.reclassified.review_changed || ch.reclassified.detail_changed}<p class="small muted also">Also: {int(ch.reclassified.review_changed ?? 0)} variants kept their class but changed review status (<Term t="Review stars" label="stars" />), and {int(ch.reclassified.detail_changed ?? 0)} changed only in wording (for example “Benign” → “Benign/Likely benign”). These are not counted as reclassifications.</p>{/if}
+            {#if ch.reclassified.review_changed || ch.reclassified.detail_changed}<p class="small muted also">Also: {int(ch.reclassified.review_changed ?? 0)} variant{ch.reclassified.review_changed === 1 ? '' : 's'} kept {ch.reclassified.review_changed === 1 ? 'its' : 'their'} class but changed review status (<Term t="Review stars" label="stars" />), and {int(ch.reclassified.detail_changed ?? 0)} changed only in wording (for example “Benign” → “Benign/Likely benign”). These are not counted as reclassifications.</p>{/if}
             {#if ch.reclassified.count > 200}<p class="small faint">Showing 200 of {int(ch.reclassified.count)}, pathogenic-related first. Query the full set in the SQL tab by comparing two releases’ annotations tables.</p>{/if}
           </Card>
         {/if}
@@ -228,7 +228,7 @@
 
 <style>
   .timeline { display: flex; flex-direction: column; border-left: 2px solid var(--border); margin-left: 6px; }
-  .rel { display: grid; grid-template-columns: 14px 210px minmax(0, 1fr); gap: 12px; align-items: baseline; text-align: left; background: none; border: 0; border-radius: 0 6px 6px 0; padding: 8px 12px 8px 0; margin-left: -7px; overflow-wrap: anywhere; }
+  .rel { display: grid; grid-template-columns: 14px 240px minmax(0, 1fr); gap: 12px; align-items: baseline; text-align: left; background: none; border: 0; border-radius: 0 6px 6px 0; padding: 8px 12px 8px 0; margin-left: -7px; overflow-wrap: anywhere; }
   .rel:hover, .rel.on { background: linear-gradient(90deg, transparent 7px, var(--panel) 7px); }
   .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--border); box-shadow: 0 0 0 3px var(--bg); }
   .rel.on .dot { background: var(--mark); }
@@ -241,9 +241,10 @@
   .top strong { font-size: 1rem; }
   .top > span { margin-left: 4px; }
   .now { white-space: nowrap; }
+  .now .pill { margin-left: 8px; }
   .old { text-decoration: line-through; color: var(--faint); }
   del { color: var(--faint); text-decoration: line-through; }
-  ins { color: var(--text); text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 3px; background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  ins { margin-left: 2px; padding: 0 1px; color: var(--text); text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 3px; background: color-mix(in srgb, var(--accent) 14%, transparent); }
   .wd { margin-top: 4px; }
   .why { margin-top: 4px; font-size: 0.92em; color: var(--muted); }
   .reclass { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px 32px; align-items: start; }

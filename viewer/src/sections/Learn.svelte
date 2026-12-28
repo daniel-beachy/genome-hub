@@ -6,6 +6,9 @@
 
   let { theme = 'dark' }: { theme?: string } = $props();
   let el: HTMLElement;
+  let here = $state('');
+  // the contents are a column beside the text, or a fold above it where there is no room
+  let wide = $state(matchMedia('(min-width: 1101px)').matches);
 
   const renderer = new marked.Renderer();
   renderer.heading = ({ tokens, depth }) => {
@@ -28,12 +31,29 @@
     if (target) requestAnimationFrame(() => document.getElementById(`learn-${target}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   });
 
+  // which part is being read: the last heading above the upper part of the window
+  $effect(() => {
+    const heads = [...el.querySelectorAll<HTMLElement>('h2[id], h3[id]')];
+    let waiting = 0;
+    const look = () => { waiting = 0; here = heads.filter((h) => h.getBoundingClientRect().top < 140).at(-1)?.id.slice(6) ?? ''; };
+    const onscroll = () => { waiting ||= requestAnimationFrame(look); };
+    const mq = matchMedia('(min-width: 1101px)');
+    const onwidth = () => (wide = mq.matches);
+    addEventListener('scroll', onscroll, { passive: true });
+    mq.addEventListener('change', onwidth);
+    return () => { removeEventListener('scroll', onscroll); mq.removeEventListener('change', onwidth); cancelAnimationFrame(waiting); };
+  });
+
   $effect(() => {
     const t = theme;
     const blocks = el?.querySelectorAll<HTMLElement>('pre.mermaid');
     if (!blocks?.length) return;
     import('mermaid').then(({ default: mermaid }) => {
-      mermaid.initialize({ startOnLoad: false, theme: t === 'dark' ? 'dark' : 'default', securityLevel: 'strict' });
+      const css = getComputedStyle(document.documentElement);
+      const c = (name: string) => css.getPropertyValue(name).trim();
+      mermaid.initialize({ startOnLoad: false, theme: 'base', securityLevel: 'strict', fontFamily: 'Archivo Variable, sans-serif', themeVariables: {
+        darkMode: t === 'dark', background: c('--bg'), primaryColor: c('--stain-0'), primaryTextColor: c('--text'), primaryBorderColor: c('--stain-3'),
+        secondaryColor: c('--panel-2'), tertiaryColor: c('--panel-2'), lineColor: c('--faint'), textColor: c('--text'), edgeLabelBackground: c('--bg'), fontSize: '15px' } });
       blocks.forEach((b) => { b.removeAttribute('data-processed'); if (b.dataset.src) b.innerHTML = b.dataset.src; else b.dataset.src = b.innerHTML; });
       mermaid.run({ nodes: Array.from(blocks) });
     });
@@ -41,31 +61,45 @@
 </script>
 
 <div class="layout">
-  <nav class="toc">
-    <div class="faint small">Contents</div>
-    {#each SECTIONS as s}
-      <a class:sub={s.level === 3} href={`#/learn/${s.slug}`} onclick={(e) => { e.preventDefault(); go('learn', s.slug); }}>{s.title}</a>
-    {/each}
-  </nav>
+  <details class="toc" open={wide}>
+    <summary class="small">On this page</summary>
+    <nav aria-label="Parts of the primer">
+      {#each SECTIONS as s}
+        <a class:sub={s.level === 3} class:here={here === s.slug} aria-current={here === s.slug ? 'location' : undefined} href={`#/learn/${s.slug}`} onclick={(e) => { e.preventDefault(); if (!wide) (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; go('learn', s.slug); }}>{s.title}</a>
+      {/each}
+    </nav>
+  </details>
   <article class="prose" bind:this={el}>{@html html}</article>
 </div>
 
 <style>
-  .layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; }
-  @media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } .toc { position: static !important; max-height: none !important; } }
-  .toc { position: sticky; top: 76px; align-self: start; max-height: calc(100vh - 96px); overflow: auto; display: flex; flex-direction: column; gap: 2px; font-size: 0.86rem; }
-  .toc a { color: var(--muted); padding: 3px 8px; border-radius: 6px; }
-  .toc a:hover { background: var(--panel); color: var(--text); text-decoration: none; }
-  .toc a.sub { padding-left: 20px; font-size: 0.8rem; }
-  .prose { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 26px 34px; max-width: 900px; }
-  .prose :global(h1) { font-size: 1.8rem; }
-  .prose :global(h2) { margin-top: 1.8em; padding-top: 0.6em; border-top: 1px solid var(--border); scroll-margin-top: 80px; }
-  .prose :global(h3) { margin-top: 1.4em; scroll-margin-top: 80px; }
-  .prose :global(img) { max-width: 100%; height: auto; border-radius: 10px; }
-  .prose :global(table) { margin: 12px 0; font-size: 0.9rem; display: block; overflow-x: auto; }
-  .prose :global(pre) { background: var(--code); padding: 12px 14px; border-radius: 8px; overflow-x: auto; font-size: 0.82rem; line-height: 1.4; }
+  .layout { display: grid; grid-template-columns: minmax(0, 78ch) 250px; gap: 48px; }
+  .toc { order: 2; position: sticky; top: 22px; align-self: start; max-height: calc(100vh - 44px); overflow: auto; border-left: 1px solid var(--border); font-size: 0.87rem; }
+  .toc summary { color: var(--muted); font-weight: 600; padding: 2px 12px 6px; cursor: pointer; }
+  .toc nav { display: flex; flex-direction: column; }
+  .toc a { color: var(--muted); padding: 4px 12px; margin-left: -1px; border-left: 2px solid transparent; line-height: 1.35; }
+  .toc a:hover { color: var(--text); text-decoration: none; }
+  .toc a.here { color: var(--text); border-left-color: var(--mark); }
+  .toc a.sub { padding-left: 24px; font-size: 0.82rem; }
+  .prose { font-size: 1.02rem; line-height: 1.62; }
+  .prose :global(h2) { margin-top: 2.2em; padding-top: 0.9em; border-top: 1px solid var(--border); font-size: 1.5rem; scroll-margin-top: 8px; }
+  .prose :global(h3) { margin-top: 1.8em; font-size: 1.15rem; scroll-margin-top: 16px; }
+  .prose :global(hr) { display: none; }
+  .prose :global(img) { max-width: 100%; height: auto; border-radius: 8px; }
+  .prose :global(table) { margin: 14px 0; font-size: 0.9rem; display: block; overflow-x: auto; }
+  .prose :global(pre) { background: var(--code); padding: 12px 14px; border-radius: 6px; overflow-x: auto; font-size: 0.82rem; line-height: 1.4; }
   .prose :global(pre code) { background: none; padding: 0; }
-  .prose :global(pre.mermaid) { background: transparent; text-align: center; }
-  .prose :global(blockquote) { margin: 12px 0; padding: 8px 14px; border-left: 3px solid var(--accent); background: var(--panel-2); border-radius: 0 8px 8px 0; color: var(--muted); }
-  .prose :global(li) { margin: 3px 0; }
+  .prose :global(pre.mermaid) { background: transparent; text-align: center; padding: 6px 0; }
+  .prose :global(blockquote) { margin: 14px 0; padding: 8px 14px; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); border-radius: 0 6px 6px 0; }
+  .prose :global(blockquote p:last-child) { margin-bottom: 0; }
+  .prose :global(li) { margin: 4px 0; }
+  .prose :global(li::marker) { color: var(--faint); }
+  @media (max-width: 1100px) {
+    .layout { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+    .toc { order: 0; position: static; max-height: none; border: 1px solid var(--border); border-radius: 6px; padding: 8px 4px; }
+    .toc summary { padding: 4px 12px; }
+    .toc a { padding-block: 7px; }
+    .prose { max-width: 78ch; }
+  }
+  @media (max-width: 900px) { .prose :global(h2) { scroll-margin-top: 58px; } .prose :global(h3) { scroll-margin-top: 66px; } }
 </style>

@@ -250,7 +250,7 @@
 {#snippet opener(r: Row)}<button class="opener mono" aria-expanded={selected === r} onclick={(e) => { e.stopPropagation(); pick(r); }}><Icon name="right" size="0.95em" />{r.chrom}:{int(r.pos)}</button>{/snippet}
 
 <div class="grid">
-  <PageHead {def}>Every position where your genome differs from the reference. Open a row for a plain-language reading of it.</PageHead>
+  <PageHead {def}>Every position where your genome differs from the reference. Open a row to read it in plain language.</PageHead>
     <Explain learn="Variants: how your genome differs">
       <p>Each row is one <Term t="Variant" label="variant" />: a position (<em>chromosome : position</em>), the <Term t="REF" label="reference letter(s)" /> and <Term t="ALT" label="your letter(s)" />, and your <Term t="Genotype" label="genotype" /> — whether you carry it on one copy (<Term t="Heterozygous" label="het" />) or both (<Term t="Homozygous" label="hom" />). Most variants are common and harmless; this table shows the raw evidence, and other sections decide which ones mean something. Click a row for a plain-language reading.</p>
     </Explain>
@@ -334,8 +334,8 @@
   .search { position: relative; margin-bottom: 8px; }
   .search input { width: 100%; padding: 11px 14px 11px 42px; font-size: 1.05rem; background: var(--panel); }
   .search > :global(svg) { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--accent); }
-  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
-  .filters select { flex: 1 1 150px; min-width: 0; font-size: 0.87rem; }
+  .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); gap: 8px; margin: 0 0 10px; }
+  .filters select { min-width: 0; font-size: 0.87rem; }
   .gq { display: inline-flex; align-items: center; gap: 4px; }
   .gq input { width: 64px; margin-left: 4px; }
   .status { margin: 4px 0 8px; }
@@ -368,7 +368,7 @@
   /* On a phone a variant is a block: where and what ClinVar says, the gene and effect, then the rest side by side */
   @media (max-width: 700px) {
     .filters { display: grid; grid-template-columns: 1fr 1fr; }
-    .vars tr.r { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 9px 0; }
+    .vars tr.r { display: flex; flex-wrap: wrap; gap: 2px 14px; padding-block: 9px; }
     .vars tr.r > td, .vars tr.r > td:first-child { padding: 0; }
     .vars tr.r > td:empty { display: none; }
     .vars tr.r > td:first-child { flex: 1 0 auto; }

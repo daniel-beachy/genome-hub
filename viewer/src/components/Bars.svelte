@@ -8,6 +8,8 @@
   const max = $derived(Math.max(...data.map((d) => d.value), 0) || 1);
   const bw = $derived((W - pad.l - pad.r) / Math.max(data.length, 1));
   const y = (v: number) => pad.t + (height - pad.t - pad.b) * (1 - v / max);
+  // when the labels would run into each other, only every second (third, …) one is written; the tooltip has them all
+  const every = $derived(rotate ? 1 : Math.max(1, Math.ceil((Math.max(...data.map((d) => d.label.length), 1) * 7 + 4) / bw)));
   const ticks = $derived([0, 0.5, 1].map((f) => f * max));
 </script>
 
@@ -23,7 +25,7 @@
       <rect x={pad.l + i * bw + bw * 0.12} y={y(d.value)} width={bw * 0.76} height={Math.max(0, height - pad.b - y(d.value))} rx="2" fill={d.color ?? 'var(--accent)'} />
       {#if rotate}
         <text transform="translate({pad.l + i * bw + bw / 2},{height - pad.b + 10}) rotate(-45)" text-anchor="end" class="tick">{d.label}</text>
-      {:else}
+      {:else if i % every === 0}
         <text x={pad.l + i * bw + bw / 2} y={height - pad.b + 16} text-anchor="middle" class="tick">{d.label}</text>
       {/if}
     </g>

@@ -11,6 +11,7 @@
   import PageHead from '../components/PageHead.svelte';
   import Explain from '../components/Explain.svelte';
   import Term from '../components/Term.svelte';
+  import Icon from '../components/Icon.svelte';
   import NotHere from '../components/NotHere.svelte';
   import { hasPart } from '../lib/parts';
 
@@ -100,15 +101,15 @@
           {#each detected as c (c.superpop)}<span style:width="{c.share * 100}%" style:background={superColour(c.superpop)} title="{NAME[c.superpop]} {pct(c.share)}"></span>{/each}
         </div>
         <div class="legend small">{#each detected as c (c.superpop)}<span><i style:background={superColour(c.superpop)}></i>{NAME[c.superpop]} <strong>{pct(c.share)}</strong></span>{/each}</div>
-        <table class="t small">
+        <table class="small opens t">
           <thead><tr><th>Group</th><th>Your share</th><th><Term t="Noise floor" label="Noise floor" /></th><th>Grade</th><th>Why</th></tr></thead>
           <tbody>
             {#each comps as c (c.superpop)}
-              <tr class:off={!c.detected}>
+              <tr class="r" class:off={!c.detected}>
                 <td><i class="dot" style:background={superColour(c.superpop)}></i>{NAME[c.superpop] ?? c.superpop}</td>
                 <td data-label="Your share">{#if c.detected}<strong>{pct(c.share)}</strong>{:else}<span class="faint">not detected</span>{/if}</td>
-                <td data-label="Noise floor">{pct(c.noise_floor)}</td>
-                <td data-label="Grade"><span class="pill {OVERALL_PILL[c.overall]}">{c.overall}</span></td>
+                <td class="floor" data-label="Noise floor"><span class="meter" aria-hidden="true"><i style:width="{c.share * 100}%" style:background={superColour(c.superpop)}></i><b style:left="{c.noise_floor * 100}%"></b></span>{pct(c.noise_floor)}</td>
+                <td class="o"><span class="pill {OVERALL_PILL[c.overall]}">{c.overall}</span></td>
                 <td class="faint" data-label="Why">{(c.evidence_reasons ?? []).join('. ')}.</td>
               </tr>
             {/each}
@@ -161,12 +162,12 @@
       <Card title="Nearest reference population" subtitle="Which {NAME[main ?? ''] ?? ''} populations your 10 nearest reference people come from, and how well the method separates them.">
         <p><strong>Closest:</strong> {near.group.map(popName).join(' or ')}{' '}<span class="pill {OVERALL_PILL[near.overall]}">{near.overall}</span></p>
         <ul class="small">{#each near.evidence_reasons ?? [] as r}<li>{r}.</li>{/each}</ul>
-        <table class="t small">
+        <table class="small opens t">
           <thead><tr><th>Population</th><th>Your 10 nearest</th><th>Method accuracy</th><th>Often confused with</th></tr></thead>
           <tbody>
             {#each pops as p (p.code)}
               {@const cw = parse(p.confused_with)}
-              <tr class:hl={p.in_nearest_group}>
+              <tr class="r" class:hl={p.in_nearest_group}>
                 <td><i class="dot" style:background={popColour(p.code)}></i>{#if p.url}<a href={p.url} target="_blank" rel="noreferrer">{p.description ?? p.code}</a>{:else}{p.description ?? p.code}{/if} <span class="faint">({p.panel?.startsWith('HGDP') ? 'HGDP' : p.code}{p.samples ? `, ${p.samples} people` : ''})</span></td>
                 <td data-label="Your 10 nearest"><span class="nb"><span style:width="{p.neighbours * 10}%"></span></span> {p.neighbours}</td>
                 <td data-label="Method accuracy">{Math.round(p.loo_recall * 100)}%</td>
@@ -185,11 +186,11 @@
         {#each haps as h (h.line)}
           {@const path = parse(h.path).filter((p: any) => p.state === 'D')}
           <div class="line">
-            <div class="faint small">{h.line === 'maternal' ? 'Mother’s line · mitochondrial DNA' : 'Father’s line · Y chromosome'}</div>
-            <div class="hg">{h.haplogroup}</div>
+            <div class="muted small"><Icon name="dna" /> {h.line === 'maternal' ? 'Mother’s line · mitochondrial DNA' : 'Father’s line · Y chromosome'}</div>
+            <h4 class="hg">{h.haplogroup}</h4>
             <div class="pills"><span class="pill {OVERALL_PILL[h.overall]}">{h.overall}</span><span class="pill {CALL_PILL[h.call_level]}">Call {h.call_level}</span></div>
             {#if path.length}
-              <div class="path small">{#each path.slice(-10) as p, i}{#if i}<span class="faint">{' › '}</span>{/if}<span title={p.marker ? `defined by ${p.marker}` : ''}>{p.haplogroup}</span>{/each}</div>
+              <div class="path small">{#each path.slice(-10) as p, i}<span class="step" class:last={i === Math.min(path.length, 10) - 1} title={p.marker ? `defined by ${p.marker}` : ''}>{p.haplogroup}</span>{/each}</div>
             {:else if parse(h.found).length}
               <div class="small"><span class="faint">Defining mutations found:</span> {parse(h.found).join(' ')}</div>
             {/if}
@@ -214,24 +215,33 @@
   .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 4px 0 8px; }
   .legend i, .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
   .legend i.ring { background: none; border: 2px solid var(--text); width: 8px; height: 8px; }
-  .t { width: 100%; border-collapse: collapse; margin: 6px 0; }
-  .t th { text-align: left; color: var(--faint); font-weight: 600; padding: 4px 6px; border-bottom: 1px solid var(--border); }
-  .t td { padding: 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
-  .t tr.off td { opacity: 0.65; }
+  .t { margin: 6px 0; }
+  .t tbody tr.r { cursor: auto; }
+  .t tbody tr.r:hover { background: none; }
+  .t tr.off td:not(.floor) { opacity: 0.75; }
   .t tr.hl td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  /* your share against the share a group gets by chance (the upright line) */
+  .meter { position: relative; display: inline-block; width: 110px; height: 6px; background: var(--chip); vertical-align: middle; margin-right: 10px; border-radius: 1px; }
+  .meter i { display: block; height: 100%; border-radius: 1px; }
+  .meter b { position: absolute; top: -4px; width: 2px; height: 14px; background: var(--text); }
+  .floor { white-space: nowrap; }
   .nb { display: inline-block; width: 60px; height: 6px; border-radius: 3px; background: var(--chip); vertical-align: middle; margin-right: 6px; overflow: hidden; }
   .nb span { display: block; height: 100%; background: var(--text); }
-  .plots { position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+  .plots { position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; }
   figure { margin: 0; }
-  svg { width: 100%; height: auto; display: block; background: var(--panel-2, var(--panel)); border-radius: 10px; }
+  svg { width: 100%; height: auto; display: block; background: var(--panel-2); border-radius: 6px; }
   .ax { fill: var(--faint); font-size: 11px; text-anchor: middle; }
   circle.you { fill: none; stroke: var(--text); stroke-width: 2.5; }
   .tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 3px 8px; box-shadow: var(--shadow); white-space: nowrap; }
-  .lines { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
-  .line { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
-  .hg { font-size: 1.6rem; font-weight: 700; margin: 2px 0 4px; }
+  .lines { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 0 36px; }
+  .line { border-top: 1px solid var(--border); padding: 14px 0; min-width: 0; }
+  .hg { font-size: 1.7rem; margin: 4px 0 6px; overflow-wrap: anywhere; }
   .pills { display: flex; gap: 6px; margin-bottom: 6px; }
-  .path { margin: 4px 0; line-height: 1.6; }
+  /* the branches passed on the way down to yours */
+  .path { margin: 8px 0; display: flex; flex-wrap: wrap; gap: 4px 0; }
+  .step { display: inline-flex; align-items: center; }
+  .step:not(:first-child)::before { content: ''; width: 12px; height: 2px; margin: 0 5px; background: var(--stain-2); }
+  .step.last { font-weight: 640; }
   ul { margin: 4px 0; padding-left: 18px; }
-  @media (max-width: 700px) { .t thead { display: none; } .t, .t tbody, .t tr, .t td { display: block; } .t td { border: 0; padding: 2px 6px; } .t td[data-label]::before { content: attr(data-label) ': '; color: var(--faint); } .t tr { border-bottom: 1px solid var(--border); padding: 4px 0; } }
+  @media (max-width: 700px) { .t tr.hl { background: color-mix(in srgb, var(--accent) 8%, transparent); } .t tr.hl td { background: none; } }
 </style>

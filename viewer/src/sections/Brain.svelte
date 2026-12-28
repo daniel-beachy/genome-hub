@@ -76,7 +76,7 @@
       <p class="small"><strong>{flagged.length}</strong> flagged by prediction tools · {brain.length - flagged.length} more rare protein-changing variant{brain.length - flagged.length === 1 ? '' : 's'} that the tools consider unlikely to matter.</p>
       {#if nSecret}
         <SensitiveNote>
-          {nSecret} of these {nSecret > 1 ? 'are' : 'is'} also a finding Health keeps hidden until you choose to look, so {nSecret > 1 ? 'they are' : 'it is'} not named here either. None is a diagnosis.
+          {nSecret} of these {nSecret > 1 ? 'are also findings' : 'is also a finding'} Health keeps hidden until you choose to look, so {nSecret > 1 ? 'they are' : 'it is'} not named here either. None is a diagnosis.
           {#snippet more()}
             {#if masked.length && (masked.length > 1 || masked.length < nSecret)}
               <div class="ones"><span class="muted">Or reveal one at a time:</span>

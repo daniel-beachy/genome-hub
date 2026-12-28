@@ -5,7 +5,7 @@
   // Drawn at the width it is shown at, so the labels keep their size in a narrow column.
   let box = $state(0);
   const W = $derived(Math.max(box, 240));
-  const pad = { l: 50, r: 10, t: 10, b: 34 };
+  const pad = { l: 50, r: 18, t: 10, b: 34 };
   const xs = $derived(points.map((p) => p[0]));
   const ys = $derived(points.map((p) => p[1]));
   const x0 = $derived(Math.min(...xs)), x1 = $derived(Math.max(...xs));

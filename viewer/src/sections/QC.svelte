@@ -13,8 +13,13 @@
   import { RECOUNT, DIFFICULT, difficultText } from '../lib/evidence';
   import NotHere from '../components/NotHere.svelte';
   import { hasPart } from '../lib/parts';
+  import type { SectionDef } from '../lib/sections';
+  import PageHead from '../components/PageHead.svelte';
+  import { isHidden, reveal, sensitiveVariants, variantKey } from '../lib/reveal.svelte';
+  import SensitiveNote from '../components/SensitiveNote.svelte';
+  import Icon from '../components/Icon.svelte';
 
-  let { m }: { m: Manifest } = $props();
+  let { m, def }: { m: Manifest; def: SectionDef } = $props();
 
   type Check = { metric: string; value: number; low: number; high: number; status: string; explanation: string };
 
@@ -58,10 +63,13 @@
   });
 
   // Read re-count (ADR-022): every position a finding or a medicine result rests on, counted again from the CRAM.
+  // Positions behind a hidden finding are counted here but not named until it is revealed.
+  let secret = $state<Record<string, string>>({});
+  const isSecret = (r: any) => !!secret[variantKey(r)];
   let rc = $state<any[]>([]);
   $effect(() => {
     if (!m.tables.recount) return;
-    useRelease(m).then(() => query('SELECT * FROM recount')).then((r) => (rc = r.rows as any));
+    sensitiveVariants(m).then((s) => { secret = s; return useRelease(m); }).then(() => query('SELECT * FROM recount')).then((r) => (rc = r.rows as any));
   });
   const RC_ORDER = ['confirmed', 'weak', 'unclear', 'disagrees', 'not_called', 'not_checkable'];
   const RC_SOURCE: Record<string, string> = { claim: 'Behind your findings', pgx: 'Defining your medicine results' };
@@ -91,11 +99,15 @@
   const smallPct = (f: number | null | undefined) => (f == null ? 'not measured' : f >= 0.1 ? pct(f, 0) : f >= 0.01 ? pct(f, 1) : pct(f, 2));
   const seenText = (r: any) => (r.population === 'gnomad_filtered' ? 'gnomAD flags this site as unreliable'
     : [r.gnomad_af != null ? `${smallPct(r.gnomad_af)} in gnomAD` : '', r.af_1kg != null ? `${smallPct(r.af_1kg)} in 1000 Genomes` : ''].filter(Boolean).join(', ') || 'not seen in gnomAD or 1000 Genomes');
-  const scShown = $derived(sc.filter((r) => ['reads_support', 'reads_flagged'].includes(r.verdict) && r.population !== 'gnomad_filtered'));
-  const scOther = $derived(sc.filter((r) => !scShown.includes(r)));
+  // These carry no grade and are no findings, but one ClinVar lists as pathogenic is not named unasked either.
+  const scSecret = (r: any) => /pathogenic/i.test(r.clinvar_significance ?? '') || isSecret(r);
+  const scHidden = $derived(reveal.on ? 0 : sc.filter(scSecret).length);
+  const scShown = $derived(sc.filter((r) => (reveal.on || !scSecret(r)) && ['reads_support', 'reads_flagged'].includes(r.verdict) && r.population !== 'gnomad_filtered'));
+  const scOther = $derived(sc.filter((r) => (reveal.on || !scSecret(r)) && !scShown.includes(r)));
 
   const fmtBp = (v: number) => `${(v / 1e6).toFixed(0)} Mb`;
   const subColor = (s: string) => (['A>G', 'G>A', 'C>T', 'T>C'].includes(s) ? 'var(--accent)' : 'var(--accent-2)');
+  const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ block: 'start' });
   const chromLabel = (c: string) => (c === 'MT' ? 'M' : c);
 </script>
 
@@ -110,30 +122,40 @@
     {@const sex = qc.inferred_sex}
     {@const v = qc.sections.vcf}
     <div class="grid">
-      <section class="hero" class:allpass={passed === checks.length}>
-        <div class="big">{passed === checks.length ? '✅' : '⚠️'}</div>
+      <PageHead {def}>Can this data be trusted? Every other page rests on it, so this one checks the measurement itself. It says nothing about health.</PageHead>
+
+      <section class="verdict" class:look={passed !== checks.length} aria-label="Result">
+        <Icon name={passed === checks.length ? 'ok' : 'warn'} size="2rem" />
         <div>
           <h2>{passed} of {checks.length} quality checks pass</h2>
-          <p class="lead">
+          <p class="muted">
             {#if passed === checks.length}
               Your sequencing data looks like a clean, complete, single-person human genome. That matters because every later section trusts these calls — if the data were noisy, contaminated or patchy, the interpretations would be too.
             {:else}
               Some checks fall outside the usual range. Results in other sections that depend on the affected data are flagged accordingly.
             {/if}
           </p>
-          <Explain learn="Reading the QC report">
-            <p>Quality control (QC) asks “can we trust this data?” before asking “what does it mean?”. Each check below compares one number from your data with the range seen in good-quality genomes, and explains why it matters. A check that passes doesn’t say anything about your health — it says the measurement worked.</p>
-          </Explain>
         </div>
       </section>
+      <Explain learn="Reading the QC report">
+        <p>Quality control (QC) asks “can we trust this data?” before asking “what does it mean?”. Each check below compares one number from your data with the range seen in good-quality genomes, and explains why it matters. A check that passes doesn’t say anything about your health — it says the measurement worked.</p>
+      </Explain>
 
-      <Card title="The checks" subtitle="Each bar shows the healthy range in green and your value as the marker.">
-        <div class="grid cols-3 checks">
+      <div class="ledger" role="group" aria-label="On this page">
+        {#if cov}<button onclick={() => jump('coverage')}><b>{cov.autosomal_mean_depth.toFixed(1)}×</b>average depth</button>{/if}
+        <button onclick={() => jump('calls')}><b>{compact(v.snv_count + v.indel_count)}</b>variant calls</button>
+        {#if rc.length}<button onclick={() => jump('recount')}><b>{int(rc.filter((r) => r.status === 'confirmed' && r.expected != null).length)}</b>calls confirmed by a re-count</button>{/if}
+        {#if bench?.recount}<button onclick={() => jump('known')}><b>{pct(bench.recount.groups.find((x: any) => x.kind === 'all' && x.region === 'easy').wrong_caught)}</b>of wrong claims caught on a known genome</button>{/if}
+        {#if second}<button onclick={() => jump('second')}><b>{int(second.matched)}</b>variants two callers found</button>{/if}
+        {#if selfc}<button onclick={() => jump('selfchecks')}><b>{selfc.counts.pass}</b>self-checks passed</button>{/if}
+      </div>
+
+      <Card id="checks" title="The checks" subtitle="Each bar shows the healthy range in green and your value as the marker.">
+        <div class="checks">
           {#each checks as c}
             {@const meta = META[c.metric] ?? { name: c.metric, term: c.metric, fmt: String, why: '' }}
             <div class="check">
-              <div class="row"><span class="pill {c.status}">{c.status === 'pass' ? '✓ pass' : c.status}</span><span class="spacer"></span><Term t={meta.term} label="?" learn="Reading the QC report" /></div>
-              <div class="name">{meta.name}</div>
+              <div class="row"><strong>{meta.name}</strong> <Term t={meta.term} label="?" learn="Reading the QC report" /><span class="spacer"></span><span class="pill {c.status}">{#if c.status === 'pass'}<Icon name="check" /> pass{:else}{c.status}{/if}</span></div>
               <div class="kpi">{meta.fmt(c.value)}</div>
               <RangeBar value={c.value} low={c.low} high={c.high} fmt={meta.fmt} />
               <p class="small muted why">{meta.why}</p>
@@ -143,14 +165,14 @@
       </Card>
 
       {#if cov}
-        <Card title="Coverage: how many reads cover each position" subtitle="Measured from every read in your CRAM file.">
+        <Card id="coverage" title="Coverage: how many reads cover each position" subtitle="Measured from every read in your CRAM file.">
           <div class="grid cols-4">
             <div><div class="kpi">{cov.autosomal_mean_depth.toFixed(1)}×</div><div class="muted small">average <Term t="Coverage" label="depth" learn="How whole-genome sequencing works" /> (ordered 30×)</div></div>
             <div><div class="kpi">{pct(cov.fraction_at_least['20'])}</div><div class="muted small">of the genome at ≥ 20 reads</div></div>
             <div><div class="kpi">{pct(cov.callable_fraction)}</div><div class="muted small"><Term t="Callable" label="callable" /> (enough good reads to trust a genotype)</div></div>
             <div><div class="kpi">{int(cov.mt_mean_depth)}×</div><div class="muted small"><Term t="chrM" label="mitochondrial DNA" /> depth — each cell has hundreds of copies</div></div>
           </div>
-          <div class="grid cols-2" style="margin-top: 14px">
+          <div class="charts">
             <div>
               <h4>Share of genome with at least N reads</h4>
               <Bars data={Object.entries(cov.fraction_at_least).map(([k, f]) => ({ label: `≥${k}×`, value: (f as number) * 100, color: +k <= 20 ? 'var(--good)' : 'var(--accent)' }))} fmt={(x) => `${x.toFixed(0)}%`} height={170} />
@@ -161,7 +183,7 @@
               <p class="small faint">X and Y (pink) sit at about half depth because you have one copy of each instead of two.</p>
             </div>
           </div>
-          <h4 style="margin-top: 12px">Depth along every chromosome</h4>
+          <h4 class="gap">Depth along every chromosome</h4>
           {#if bins.length}<GenomeDepth {bins} mean={cov.autosomal_mean_depth} />{:else}<p class="muted small">Loading genome-wide depth…</p>{/if}
           <Explain learn="How whole-genome sequencing works">
             <p>Sequencing reads random short pieces of your DNA many times over. <strong>Depth</strong> is how many of those pieces overlap a given letter. At 30–40× each position is seen dozens of times, so a single misread letter is easily outvoted. Regions with very low depth can’t be called confidently either way — the dashboard marks results there as “not covered” rather than “normal”.</p>
@@ -169,14 +191,14 @@
         </Card>
       {/if}
 
-      <Card title="Your variant calls" subtitle="From the DeepVariant VCF: positions where your DNA differs from the reference.">
+      <Card id="calls" title="Your variant calls" subtitle="From the DeepVariant VCF: positions where your DNA differs from the reference.">
         <div class="grid cols-4">
           <div><div class="kpi">{compact(v.snv_count)}</div><div class="muted small"><Term t="SNV" label="SNVs" /> (single letters)</div></div>
           <div><div class="kpi">{compact(v.indel_count)}</div><div class="muted small"><Term t="Indel" label="indels" /> ({compact(v.insertion_count)} ins, {compact(v.deletion_count)} del)</div></div>
           <div><div class="kpi">{v.titv.toFixed(2)}</div><div class="muted small"><Term t="Ti/Tv" /> ratio</div></div>
           <div><div class="kpi">{v.het_hom_ratio.toFixed(2)}</div><div class="muted small"><Term t="Heterozygous" label="het" /> : <Term t="Homozygous" label="hom" /> ratio</div></div>
         </div>
-        <div class="grid cols-2" style="margin-top: 14px">
+        <div class="charts">
           <div>
             <h4>Which letter changed to which</h4>
             <Bars data={v.hist.substitutions.map(([s, n]: [string, number]) => ({ label: s, value: n, color: subColor(s) }))} fmt={compact} height={180} rotate />
@@ -202,7 +224,12 @@
           </div>
           <div>
             <h4>Record types in the VCF</h4>
-            <Bars data={Object.entries(v.records_by_filter).map(([k, n]) => ({ label: k, value: n as number, color: k === 'PASS' ? 'var(--good)' : 'var(--faint)' }))} fmt={compact} height={170} />
+            <div class="recs small">
+              {#each Object.entries(v.records_by_filter as Record<string, number>).sort((a, b) => b[1] - a[1]) as [k, n]}
+                {@const most = Math.max(...(Object.values(v.records_by_filter) as number[]))}
+                <span class="mono">{k === '.' ? 'none given' : k}</span><span class="rtrack" aria-hidden="true"><i style:width="{(n / most) * 100}%"></i></span><span class="num">{compact(n)}</span>
+              {/each}
+            </div>
             <p class="small faint"><Term t="PASS" label="PASS" /> = confident variant. RefCall = checked, matches the reference. NoCall = too little evidence to decide.</p>
           </div>
         </div>
@@ -247,7 +274,7 @@
       {#if rc.length}
         {@const judged = rc.filter((r) => r.expected != null)}
         {@const ok = judged.filter((r) => r.status === 'confirmed').length}
-        <Card title="Re-counted from the raw reads" subtitle="At every position a finding rests on, each read in your CRAM was counted again, separately from the variant caller.">
+        <Card id="recount" title="Re-counted from the raw reads" subtitle="At every position a finding rests on, each read in your CRAM was counted again, separately from the variant caller.">
           <div class="row"><span class="kpi">{int(ok)} of {int(judged.length)}</span><span class="muted">re-counted genotypes match the call</span></div>
           {@const sources = Object.entries(RC_SOURCE).filter(([src]) => rc.some((r) => r.source === src))}
           <div class="tablewrap"><table class="small rc-table">
@@ -262,11 +289,13 @@
             </tbody>
           </table></div>
           {#if rcExceptions.length}
-            <h4>Where the re-count adds something</h4>
+            <h4 class="gap">Where the re-count adds something</h4>
+            {@const nSecret = rcExceptions.filter(isSecret).length}
+            {#if nSecret}<SensitiveNote>{nSecret} of these positions {nSecret > 1 ? 'belong' : 'belongs'} to a finding about a serious condition and {nSecret > 1 ? 'are' : 'is'} not named until you choose to look. None is a diagnosis.</SensitiveNote>{/if}
             <div class="tablewrap"><table class="small rc-table rc-stack">
               <thead><tr><th>Gene / position</th><th>Change</th><th class="num">Reads: usual / variant</th><th>Call says</th><th>Reads say</th><th>Verdict</th></tr></thead>
               <tbody>
-                {#each rcExceptions as r (r.key)}
+                {#each rcExceptions.filter((r) => !isSecret(r) || !isHidden(true, secret[variantKey(r)])) as r (r.key)}
                   <tr>
                     <td>{#if r.gene}<strong>{r.gene}</strong>{/if}<div class="mono faint">{r.rsid ?? `${r.chrom}:${r.pos}`}</div></td>
                     <td class="mono" data-label="Change">{shortAllele(r.ref)}→{shortAllele(r.alt)}</td>
@@ -295,7 +324,7 @@
         {@const hard = grp('all', 'difficult')}
         {@const d = bench.data}
         {@const cal = bench.caller}
-        <Card title="Checked on a genome whose answer is known" subtitle={`Genome in a Bottle’s reference person HG002, whose DNA letters are known almost exactly, went through the same checks: ${int(d.truth_alleles)} true variants and ${int(d.decoys)} variants HG002 doesn’t have, in the same genes and medicine positions as yours.`}>
+        <Card id="known" title="Checked on a genome whose answer is known" subtitle={`Genome in a Bottle’s reference person HG002, whose DNA letters are known almost exactly, went through the same checks: ${int(d.truth_alleles)} true variants and ${int(d.decoys)} variants HG002 doesn’t have, in the same genes and medicine positions as yours.`}>
           <div class="grid cols-4">
             <div><div class="kpi">{pct(easy.right_confirmed)}</div><div class="muted small">of correct calls confirmed by the re-count in ordinary stretches</div></div>
             <div><div class="kpi">{pct(easy.wrong_caught)}</div><div class="muted small">of wrong claims caught in ordinary stretches</div></div>
@@ -363,7 +392,7 @@
         {@const flagged = bench?.caller?.by_population?.find((x: any) => x.population === 'gnomad_filtered')}
         {@const common = bench?.caller?.by_population?.find((x: any) => x.population === 'common')}
         {@const indelEasy = bench?.caller?.groups?.find((x: any) => x.kind === 'indel' && x.region === 'easy')}
-        <Card title="A second opinion on your genome" subtitle="bcftools, a simpler variant caller, read your own reads in the ACMG genes and at the medicine positions; RTG vcfeval then compared its calls with your variant file.">
+        <Card id="second" title="A second opinion on your genome" subtitle="bcftools, a simpler variant caller, read your own reads in the ACMG genes and at the medicine positions; RTG vcfeval then compared its calls with your variant file.">
           <div class="grid cols-3">
             <div><div class="kpi">{int(second.matched)}</div><div class="muted small">variants both callers found</div></div>
             <div><div class="kpi">{int(second.only_bcftools)}</div><div class="muted small">found only by bcftools</div></div>
@@ -384,6 +413,9 @@
             </table></div>
             <p class="small">{second.clinvar_pathogenic ? `${second.clinvar_pathogenic} of them are listed in ClinVar as pathogenic or likely pathogenic.` : 'None of them is listed in ClinVar as pathogenic or likely pathogenic.'}
               {#if flagged && common}On HG002, bcftools calls at sites gnomAD flags were real {flagged.tp} times out of {flagged.calls}; at common sites, {pct(common.precision)} were.{/if}</p>
+          {/if}
+          {#if sc.some(scSecret)}
+            <SensitiveNote>{sc.filter(scSecret).length} of these {sc.filter(scSecret).length > 1 ? 'are' : 'is'} listed in ClinVar for a serious condition and {scHidden ? 'not named until you choose to look' : 'shown below'}. It is a lead from a simpler caller, not a finding or a diagnosis.</SensitiveNote>
           {/if}
           {#if scShown.length}
             <h4 class="gap">Shown by your reads and not flagged by gnomAD</h4>
@@ -446,7 +478,7 @@
                 <tr><td>Fragment (insert) size</td><td class="num">{aln.insert_size_mean.toFixed(0)} ± {aln.insert_size_sd.toFixed(0)} bp</td></tr>
               </tbody>
             </table>
-            <h4 style="margin-top: 10px">Fragment sizes</h4>
+            <h4 class="gap">Fragment sizes</h4>
             <Line points={aln.insert_size_hist.filter(([s]: [number]) => s >= 50 && s <= 700)} xFmt={(x) => `${x.toFixed(0)}`} yFmt={compact} xLabel="DNA fragment length (bp) — both ends were read" height={150} />
           </Card>
         {/if}
@@ -497,11 +529,11 @@
 
       {#if selfc}
         {@const ok = selfc.counts.fail + selfc.counts.error === 0}
-        <Card title={`Self-checks: ${selfc.counts.pass} of ${selfc.checks.length - (selfc.counts.skipped ?? 0)} passed${selfc.counts.skipped ? `, ${selfc.counts.skipped} not applicable here` : ''}`} subtitle="Automatic consistency checks run on this release’s own results before it is published — they catch bugs, not biology.">
+        <Card id="selfchecks" title={`Self-checks: ${selfc.counts.pass} of ${selfc.checks.length - (selfc.counts.skipped ?? 0)} passed${selfc.counts.skipped ? `, ${selfc.counts.skipped} not applicable here` : ''}`} subtitle="Automatic consistency checks run on this release’s own results before it is published — they catch bugs, not biology.">
           <ul class="selfc small">
             {#each selfc.checks as c}
               <li class={c.status}>
-                <span class="pill {c.status === 'pass' ? 'pass' : c.status === 'skipped' ? 'soon' : 'fail'}">{c.status === 'pass' ? '✓' : c.status === 'skipped' ? '–' : '✗'} {c.status}</span>
+                <span class="pill {c.status === 'pass' ? 'pass' : c.status === 'skipped' ? 'soon' : 'fail'}"><Icon name={c.status === 'pass' ? 'check' : c.status === 'skipped' ? 'minus' : 'close'} /> {c.status}</span>
                 <span><strong>{c.title}</strong> <span class="muted">— {c.why}</span>
                   {#if c.status === 'fail'}<br /><span class="warn">{c.count} problem{c.count > 1 ? 's' : ''}: {c.examples.join(', ')}{c.count > c.examples.length ? '…' : ''}</span>{/if}
                   {#if c.detail}<br /><span class="faint">{c.detail}</span>{/if}</span>
@@ -519,7 +551,7 @@
               {#each Object.entries(au.counts as Record<string, Record<string, number>>) as [k, c]}
                 {@const bad = (c.mismatch ?? 0) + (c.missing ?? 0) + (c.broken ?? 0) + (c.error ?? 0)}
                 {@const tot = Object.values(c).reduce((a: number, b: number) => a + b, 0)}
-                <li class={bad ? 'fail' : 'pass'}><span class="pill {bad ? 'warn' : 'pass'}" style="white-space: nowrap">{bad ? '!' : '✓'} {tot - bad}/{tot}</span>
+                <li class={bad ? 'fail' : 'pass'}><span class="pill {bad ? 'warn' : 'pass'}" style="white-space: nowrap"><Icon name={bad ? 'warn' : 'check'} /> {tot - bad}/{tot}</span>
                   <span><strong>{SRC[k] ?? k}</strong> <span class="muted">— {Object.entries(c).map(([s, n]) => `${n} ${s}`).join(', ')}</span></span></li>
               {/each}
             </ul>
@@ -556,17 +588,21 @@
 {/await}
 
 <style>
-  .selfc { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
-  .selfc li { display: grid; grid-template-columns: 80px 1fr; gap: 10px; align-items: start; }
-  .hero { display: flex; gap: 18px; align-items: flex-start; padding: 22px; border-radius: 16px; border: 1px solid var(--border);
-    background: linear-gradient(135deg, color-mix(in srgb, var(--warn) 12%, var(--panel)), var(--panel)); }
-  .hero.allpass { background: linear-gradient(135deg, color-mix(in srgb, var(--good) 14%, var(--panel)), var(--panel)); }
-  .hero h2 { font-size: 1.5rem; }
-  .big { font-size: 2.6rem; line-height: 1; }
-  .check { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; background: var(--panel-2); }
-  .name { font-weight: 600; margin-top: 6px; }
-  .why { margin: 10px 0 0; }
-  h4 { font-size: 0.9rem; margin: 6px 0; color: var(--muted); font-weight: 600; }
+  .cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .selfc { list-style: none; padding: 0; margin: 0; }
+  .selfc li { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 10px; align-items: start; border-top: 1px solid var(--border); padding: 8px 0; }
+  .selfc .pill { justify-self: start; }
+  .verdict { margin: 0; }
+  .verdict h2 { margin: 2px 0 6px; }
+  .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 235px), 1fr)); gap: 0 32px; }
+  .check { border-top: 1px solid var(--border); padding: 12px 0 16px; min-width: 0; }
+  .why { margin: 12px 0 0; }
+  .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 22px 32px; margin-top: 18px; }
+  .charts > div { min-width: 0; }
+  .recs { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; margin: 8px 0 12px; }
+  .rtrack { height: 8px; border-radius: 2px; background: var(--chip); overflow: hidden; }
+  .rtrack i { display: block; height: 100%; background: var(--stain-4); }
+  h4 { font-size: 0.95rem; margin: 6px 0; font-weight: 600; }
   h4.gap { margin-top: 18px; }
   details > summary { cursor: pointer; margin-top: 12px; }
   td.num { white-space: nowrap; }
@@ -576,6 +612,9 @@
   .rc-table th.num { white-space: normal; }
   .rc-table .pill { white-space: nowrap; }
   .rc-table td:last-child { white-space: normal; min-width: 14ch; }
+  @media (max-width: 1100px) {
+    .cols-4 { grid-template-columns: 1fr 1fr; }
+  }
   @media (max-width: 700px) {
     .rc-stack thead { display: none; }
     .rc-stack, .rc-stack tbody, .rc-stack tr, .rc-stack td { display: block; }

@@ -4,8 +4,8 @@
 //   node viewer/scripts/check-pages.mjs DATA [--full] [--shots DIR] [--widths 1440,375] [--themes dark,light]
 //
 // DATA is a releases folder (the unpacked demo, or one from scripts/made_up_release.py). With --full, every part of
-// every page must be there and nothing may be listed as missing, and Highlights, Health and Carrier must name no gene
-// with a hidden finding until it is revealed, and every one of them after.
+// every page must be there and nothing may be listed as missing, and the pages in HIDDEN below must name no gene with a hidden
+// finding until it is revealed, and every one of them after.
 import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -80,7 +80,8 @@ async function open({ width, theme, id }) {
 // Every made-up gene with a hidden finding, and the page that has it. Only the list of all the genes checked, and what
 // it says when you pick one, may name them, and then it must say the same of each.
 const HIDDEN = { health: ['FAKEACT', 'FAKECNV', 'FAKEPHASE', 'FAKEPRED', 'FAKEREP'], carrier: ['FAKECAR', 'FAKEPHASE'],
-  highlights: ['FAKEACT', 'FAKECNV', 'FAKEREP', 'FAKECAR'] };
+  highlights: ['FAKEACT', 'FAKECNV', 'FAKEREP', 'FAKECAR'], brain: ['FAKEPRED'], changes: ['FAKEACT', 'FAKEGONE', 'FAKEREP'],
+  qc: ['FAKEACT', 'FAKELEAD'] };
 async function hiding(id) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const bad = (what) => problems.push(`${id}, hidden findings: ${what}`);

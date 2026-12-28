@@ -46,7 +46,7 @@
 
 <style>
   .top { display: flex; gap: 14px; align-items: center; margin-bottom: 10px; }
-  .badge { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 1.6rem; font-weight: 700; font-stretch: 100%; background: color-mix(in srgb, var(--mark) 18%, transparent); color: var(--text); }
+  .badge { flex: none; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 1.6rem; font-weight: 700; font-stretch: 100%; background: color-mix(in srgb, var(--mark) 18%, transparent); color: var(--text); }
   .badge sup { font-size: 1rem; }
   .big { font-size: 1.1rem; margin: 0; }
   .sys { border-top: 1px solid var(--border); padding: 10px 0 0; }

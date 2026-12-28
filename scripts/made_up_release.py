@@ -668,7 +668,7 @@ def tables(sex: str) -> dict[str, list[dict]]:
                 "vcf_pass_nearby": None,
                 "clinvar_significance": None,
                 "difficult": [],
-            }
+            },
             {
                 "chrom": "1",
                 "pos": 6,
@@ -686,7 +686,7 @@ def tables(sex: str) -> dict[str, list[dict]]:
                 "vcf_pass_nearby": None,
                 "clinvar_significance": "Pathogenic",
                 "difficult": [],
-            }
+            },
         ],
     }
     out["highlights"] = highlights(out)

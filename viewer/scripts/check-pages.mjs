@@ -111,7 +111,7 @@ async function hiding(id) {
     }
     if (new Set(said.values()).size !== 1) bad(`the gene list tells genes apart: ${JSON.stringify([...said])}`);
   }
-  await page.getByRole('button', { name: 'Reveal all' }).first().click();
+  await page.getByRole('button', { name: 'Reveal all' }).first().click({ timeout: 5000 });
   await page.waitForTimeout(300);
   const after = await all();
   for (const g of HIDDEN[id]) if (!after.includes(g)) bad(`${g} is still missing after "Reveal all"`);

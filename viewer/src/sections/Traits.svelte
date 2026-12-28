@@ -52,6 +52,3 @@
   {/if}
   <NotHere {m} page="traits" />
 </div>
-
-<style>
-</style>

@@ -54,7 +54,7 @@ await Promise.all(flag('--pages', 'highlights,pgx,health,carrier').split(',').ma
     const tidy = (s) => s.replace(/\s+/g, ' ').trim();
     const read = () => {
       const w = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
-      for (let n = w.nextNode(); n; n = w.nextNode()) if (tidy(n.data).length > 1) seen.add(tidy(n.data));
+      for (let n = w.nextNode(); n; n = w.nextNode()) if (tidy(n.data).length > 1 && !n.parentElement.closest('style')) seen.add(tidy(n.data));
       for (const e of main.querySelectorAll('[title]')) seen.add(tidy(e.title));
     };
     const wait = () => new Promise((r) => setTimeout(r, 0));

@@ -25,6 +25,8 @@ which turns them violet in bands, and lay the 23 pairs out in order (a karyotype
 | Top of a page | `viewer/src/components/PageHead.svelte` |
 | One result's place on its chromosome | `viewer/src/components/Locus.svelte` |
 | Hidden findings | the note in `SensitiveNote.svelte`, the one shared setting in `lib/reveal.svelte.ts` |
+| Rows that open | the class `opens` in `app.css`: a table whose first cell has an `.opener` button; each row becomes a block on a phone |
+| Your two copies | `viewer/src/components/Copies.svelte`: a pair of chromosomes with the copies that carry the change marked |
 | Icons | `viewer/src/components/Icon.svelte`, shapes in `lib/icons.ts` |
 
 **Type.** One family, Archivo, a variable font with a width axis. Headings are a little wide (112 to 118%), text is
@@ -70,12 +72,30 @@ where it has 700 px, else four rows of six. Nothing may scroll sideways except a
 - Words like Risk factor, Protective and Drug response have no colour: which way a small effect points isn't good or bad
   news. Pathogenic and Conflicting keep theirs.
 
+## The data pages, Traits, Brain and Ancestry
+
+- **Variants** opens a row in place, under itself, so what you clicked stays in view. The queries are the same as before,
+  and the page was timed against the old one: no slower.
+- **What changed** gives new and gone findings no colour: neither is good or bad news by itself. Changed words are
+  underlined, old ones struck through.
+- **Data quality** keeps green, amber and red, because there a check really passes or fails. Its charts are drawn at the
+  width they are shown (`Bars`, `Line`), so the labels stay readable in a narrow column.
+- **Traits** draws how many copies of the allele you carry, and how many people share your genotype as a bar.
+- **Ancestry** draws each share against the group's noise floor (the upright line). Its group colours were chosen for
+  colour-blind readers and stay outside the violet and pink.
+- **SQL** lists the release's tables; picking one shows its first rows.
+- **Learn** is plain text on the page with its contents beside it, marking the part being read. The diagrams take their
+  colours from the theme.
+
 ## Hidden findings
 
 A finding about a serious condition is counted but not named until the reader chooses to look, **anywhere on the page**:
 not in a list, a tooltip, a coloured gene, a deletion or a pair of changes. The list of actionable genes names every gene
 checked, so while anything is hidden it says the same of each, and calls none of them clear. Every part reads
 `isHidden` from `lib/reveal.svelte.ts`; never keep a copy of the setting. A new part that names a gene needs it too.
+Lists that don't come from the claims (rare brain variants, reclassified variants, the re-count) can hold the same
+variants: look them up with `sensitiveVariants`. Variants and SQL are the raw data, where the reader asks for a gene or a
+class, so they show the row; Variants still holds back what a hidden finding is linked to until it is revealed.
 `check-pages.mjs --full` looks for the made-up hidden genes in the whole page before and after revealing.
 
 ## Words that must stay

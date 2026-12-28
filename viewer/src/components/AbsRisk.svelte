@@ -36,7 +36,7 @@
 
 <style>
   .abs { margin-top: 2px; }
-  .box { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
+  .box { border-block: 1px solid var(--border); padding: 10px 0; margin: 10px 0; }
   .nums { display: flex; align-items: end; gap: 18px; flex-wrap: wrap; }
   .big { font-size: 1.5rem; font-weight: 700; line-height: 1.1; }
   .big span { font-size: 0.85rem; font-weight: 400; }

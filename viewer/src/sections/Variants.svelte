@@ -3,13 +3,17 @@
   import { query, useRelease, sqlString, type Row } from '../lib/db';
   import { int, compact } from '../lib/format';
   import { route, go } from '../lib/router.svelte';
-  import Card from '../components/Card.svelte';
+  import type { SectionDef } from '../lib/sections';
+  import { isHidden, revealOne } from '../lib/reveal.svelte';
+  import PageHead from '../components/PageHead.svelte';
+  import Icon from '../components/Icon.svelte';
+  import Locus from '../components/Locus.svelte';
   import Term from '../components/Term.svelte';
   import Explain from '../components/Explain.svelte';
   import { IMPACT_PILL, IMPACT_WORD, CLASS_LABEL, CLASS_PILL, OVERALL_PILL, CALL_PILL, STAR_WORD, CONTINENTS,
     consequenceWord, consequenceLabel, aaShort, stars, pct, rarity, carriersOf, parseSources } from '../lib/evidence';
 
-  let { m, sex = '' }: { m: Manifest; sex?: string } = $props();
+  let { m, def, sex = '' }: { m: Manifest; def: SectionDef; sex?: string } = $props();
 
   const CHROMS = [...Array.from({ length: 22 }, (_, i) => String(i + 1)), 'X', 'Y', 'MT'];
   const PAGE = 50;
@@ -129,6 +133,7 @@
   function reset() { page = 0; selected = null; total = null; }
 
   async function pick(r: Row) {
+    if (selected === r) { selected = null; return; }
     selected = r;
     callable = '';
     detail = {};
@@ -159,86 +164,12 @@
   };
 </script>
 
-<div class="grid">
-  <Card title="Variant explorer" subtitle="Every position where your genome differs from the reference.">
-    <Explain learn="Variants: how your genome differs">
-      <p>Each row is one <Term t="Variant" label="variant" />: a position (<em>chromosome : position</em>), the <Term t="REF" label="reference letter(s)" /> and <Term t="ALT" label="your letter(s)" />, and your <Term t="Genotype" label="genotype" /> — whether you carry it on one copy (<Term t="Heterozygous" label="het" />) or both (<Term t="Homozygous" label="hom" />). Most variants are common and harmless; this table shows the raw evidence, and later sections decide which ones mean something. Click a row for a plain-language reading.</p>
-    </Explain>
-    <div class="filters">
-      <input class="search" placeholder="LCT · rs4988235 · 2:136608646 · chr2:136,500,000-136,700,000" bind:value={search} oninput={reset} aria-label="Search" />
-      <select bind:value={chrom} onchange={reset} aria-label="Chromosome"><option value="">All chromosomes</option>{#each CHROMS as c}<option value={c}>chr{c}</option>{/each}</select>
-      <select bind:value={vtype} onchange={reset} aria-label="Type"><option value="">All types</option><option value="SNV">SNV</option><option value="INS">Insertion</option><option value="DEL">Deletion</option><option value="MNV">MNV</option></select>
-      <select bind:value={zyg} onchange={reset} aria-label="Zygosity"><option value="">Het + hom</option><option value="het">Heterozygous (one copy)</option><option value="hom">Homozygous (both copies)</option></select>
-      <select bind:value={filter} onchange={reset} aria-label="Call"><option value="PASS">Confident (PASS)</option><option value="RefCall">RefCall (matches reference)</option><option value="NoCall">NoCall (undecided)</option><option value="">All records</option></select>
-      <select bind:value={known} onchange={reset} aria-label="Known"><option value="">Known + novel</option><option value="known">With rsID (catalogued)</option><option value="novel">No rsID</option></select>
-      {#if annotated}
-        <select bind:value={impact} onchange={reset} aria-label="Impact"><option value="">Any effect</option><option value="HIGH">High impact (likely breaks protein)</option><option value="MODERATE">Moderate (changes protein)</option><option value="LOW">Low (silent / splice region)</option><option value="MODIFIER">Modifier (non-coding)</option></select>
-        <select bind:value={clin} onchange={reset} aria-label="ClinVar"><option value="">ClinVar: any or none</option><option value="any">In ClinVar</option><option value="plp">Pathogenic / likely pathogenic</option><option value="vus">Uncertain / conflicting</option><option value="drug_response">Drug response</option><option value="risk">Risk factor / association</option><option value="benign">Benign</option></select>
-        <select bind:value={freq} onchange={reset} aria-label="Frequency"><option value="">Any frequency</option><option value="rare">Rare (&lt; 1%)</option><option value="absent">Not in 1000 Genomes</option><option value="common">Common (≥ 5%)</option></select>
-      {/if}
-      <label class="small muted gq">min <Term t="GQ" /> <input type="number" min="0" max="99" bind:value={minGq} oninput={reset} /></label>
-    </div>
-    {#if searchNote}<p class="small warn">{searchNote}</p>{/if}
-    <div class="row small muted status">
-      <span>{total == null ? 'Counting…' : `${int(total)} matching records`}</span>
-      <span class="faint">· page {page + 1}{total != null ? ` of ${Math.max(1, Math.ceil(total / PAGE))}` : ''} · {ms.toFixed(0)} ms</span>
-      <span class="spacer"></span>
-      <button disabled={page === 0} onclick={() => { page--; selected = null; }}>← Prev</button>
-      <button disabled={total != null && (page + 1) * PAGE >= total} onclick={() => { page++; selected = null; }}>Next →</button>
-    </div>
-    {#if error}<p class="warn small">{error}</p>{/if}
-    <div class="tablewrap" class:busy>
-      <table class="small">
-        {#if tbl === 'annotations'}
-          <thead><tr><th>Position</th><th>rsID</th><th>Gene</th><th>Effect</th><th>Ref → Alt</th><th>Genotype</th><th class="num"><Term t="Allele frequency" label="Frequency" /></th><th>ClinVar</th><th class="num"><Term t="GQ" /></th></tr></thead>
-          <tbody>
-            {#each rows as r (`${r.chrom}:${r.pos}:${r.ref}:${r.alt}`)}
-              <tr class:sel={selected === r} onclick={() => pick(r)}>
-                <td class="mono">{r.chrom}:{int(r.pos)}</td>
-                <td class="mono">{r.rsid ?? ''}</td>
-                <td><strong>{r.gene ?? ''}</strong></td>
-                <td>{#if r.impact && r.impact !== 'MODIFIER'}<span class="pill {IMPACT_PILL[r.impact]}">{consequenceLabel(r.consequence)}</span>{:else}<span class="faint">{consequenceLabel(r.consequence)}</span>{/if}
-                  {#if r.aa_change}<span class="mono faint"> {aaShort(r.aa_change)}</span>{/if}</td>
-                <td class="mono">{fmtAllele(r.ref)} → {fmtAllele(r.alt)}</td>
-                <td>{r.zygosity}</td>
-                <td class="num" title={rarity(r.af_1kg)}>{#if r.af_1kg == null}<span class="faint">not seen</span>{:else}{pct(r.af_1kg)}{/if}</td>
-                <td>{#if r.clinvar_class}<span class="pill {CLASS_PILL[r.clinvar_class] ?? ''}">{CLASS_LABEL[r.clinvar_class] ?? r.clinvar_class}</span>{/if}</td>
-                <td class="num">{r.gq ?? ''}</td>
-              </tr>
-            {:else}
-              <tr><td colspan="9" class="muted">{busy ? 'Searching…' : 'No variants match these filters.'}</td></tr>
-            {/each}
-          </tbody>
-        {:else}
-          <thead><tr><th>Position</th><th>rsID</th><th>Ref → Alt</th><th>Type</th><th>Genotype</th><th class="num"><Term t="DP" label="Depth" /></th><th class="num"><Term t="AD" label="Reads ref / alt" /></th><th class="num"><Term t="GQ" /></th><th>Call</th></tr></thead>
-          <tbody>
-            {#each rows as r (`${r.chrom}:${r.pos}:${r.ref}:${r.alt}`)}
-              <tr class:sel={selected === r} onclick={() => pick(r)}>
-                <td class="mono">{r.chrom}:{int(r.pos)}</td>
-                <td class="mono">{r.rsid ?? ''}</td>
-                <td class="mono">{fmtAllele(r.ref)} → {fmtAllele(r.alt)}</td>
-                <td>{r.vtype}</td>
-                <td><span class="mono faint">{r.gt}</span> {r.zygosity}</td>
-                <td class="num">{r.dp ?? ''}</td>
-                <td class="num">{r.ad_ref ?? ''} / {r.ad_alt ?? ''}</td>
-                <td class="num">{r.gq ?? ''}</td>
-                <td><span class="pill {r.filter === 'PASS' ? 'pass' : ''}">{r.filter}</span></td>
-              </tr>
-            {:else}
-              <tr><td colspan="9" class="muted">{busy ? 'Searching…' : 'No records match these filters.'}</td></tr>
-            {/each}
-          </tbody>
-        {/if}
-      </table>
-    </div>
-    {#if geneHit}<p class="small faint">Showing {geneHit.symbol} ({geneHit.description?.replace(/ \[Source.*$/, '') ?? geneHit.biotype}) · chr{geneHit.chrom}:{int(geneHit.start)}–{int(geneHit.end)}</p>{/if}
-  </Card>
-
-  {#if selected}
+{#snippet reading(selected: Row)}
     {@const r = { ...selected, ...(detail.v ?? {}), ...(detail.a ?? {}) }}
     {@const a = detail.a}
-    <Card title={`chr${r.chrom}:${int(r.pos)} ${fmtAllele(r.ref)}→${fmtAllele(r.alt)}`} subtitle={r.rsid ? `Catalogued in dbSNP as ${r.rsid}` : 'Not catalogued with an rsID in the provider file'}>
-      {#snippet aside()}<button onclick={() => (selected = null)} aria-label="Close">✕</button>{/snippet}
+    {@const locked = !!detail.claim && isHidden(detail.claim.sensitive, `claims:${detail.claim.claim_id}`)}
+      <div class="dhead"><h3>chr{r.chrom}:{int(r.pos)} {fmtAllele(r.ref)}→{fmtAllele(r.alt)}</h3> <Locus chrom={r.chrom} pos={r.pos} />
+        <span class="faint small">{r.rsid ? `Catalogued in dbSNP as ${r.rsid}` : 'Not catalogued with an rsID in the provider file'}</span></div>
       <p class="reading">
         At position <strong>{int(r.pos)}</strong> on chromosome <strong>{r.chrom}</strong>, the reference genome has <code>{fmtAllele(r.ref)}</code>.
         You carry <code>{fmtAllele(r.alt)}</code> — {typeWord[r.vtype] ?? 'a change'} — on <strong>{zygWord(r)}</strong>.
@@ -289,11 +220,14 @@
           {#if a.clinvar_class}
             <p><span class="pill {CLASS_PILL[a.clinvar_class] ?? ''}">{CLASS_LABEL[a.clinvar_class] ?? a.clinvar_class}</span>
               <span class="stars" title={STAR_WORD[a.clinvar_stars]}>{stars(a.clinvar_stars)}</span> <span class="faint small">{STAR_WORD[a.clinvar_stars] ?? ''}</span>
-              {#if a.clinvar_conditions}<br /><span class="small">{a.clinvar_conditions.split('|').filter((c: string) => !/^not (provided|specified)$/i.test(c)).slice(0, 6).join(' · ')}</span>{/if}
-              <br /><a class="small" href={`https://www.ncbi.nlm.nih.gov/clinvar/variation/${a.clinvar_id}/`} target="_blank" rel="noreferrer">ClinVar record {a.clinvar_id} ↗</a></p>
+              {#if a.clinvar_conditions && !locked}<br /><span class="small">{a.clinvar_conditions.split('|').filter((c: string) => !/^not (provided|specified)$/i.test(c)).slice(0, 6).join(' · ')}</span>{/if}
+              <br /><a class="small" href={`https://www.ncbi.nlm.nih.gov/clinvar/variation/${a.clinvar_id}/`} target="_blank" rel="noreferrer">ClinVar record {a.clinvar_id} <Icon name="external" /></a></p>
           {:else}<p class="faint">No ClinVar entry for this exact change — the usual situation; ClinVar covers about 4 million of the hundreds of millions of known variants.</p>{/if}
 
-          {#if detail.claim}
+          {#if locked}
+            <div class="claim row small"><Icon name="lock" /> <span>This is one of the findings about serious conditions, so what it is linked to is hidden until you choose to look. It is not a diagnosis.</span>
+              <button onclick={() => revealOne(`claims:${detail.claim!.claim_id}`)}>Reveal</button></div>
+          {:else if detail.claim}
             {@const c = detail.claim}
             <div class="claim">
               <div class="row"><strong>Graded finding</strong>
@@ -311,36 +245,133 @@
       {:else}
         <p class="small faint" style="margin-top: 10px">Run <code>wgs knowledge refresh</code> and re-run the pipeline to add gene, frequency and ClinVar evidence to every variant.</p>
       {/if}
-    </Card>
-  {/if}
+{/snippet}
+
+{#snippet opener(r: Row)}<button class="opener mono" aria-expanded={selected === r} onclick={(e) => { e.stopPropagation(); pick(r); }}><Icon name="right" size="0.95em" />{r.chrom}:{int(r.pos)}</button>{/snippet}
+
+<div class="grid">
+  <PageHead {def}>Every position where your genome differs from the reference. Open a row to read it in plain language.</PageHead>
+    <Explain learn="Variants: how your genome differs">
+      <p>Each row is one <Term t="Variant" label="variant" />: a position (<em>chromosome : position</em>), the <Term t="REF" label="reference letter(s)" /> and <Term t="ALT" label="your letter(s)" />, and your <Term t="Genotype" label="genotype" /> — whether you carry it on one copy (<Term t="Heterozygous" label="het" />) or both (<Term t="Homozygous" label="hom" />). Most variants are common and harmless; this table shows the raw evidence, and other sections decide which ones mean something. Click a row for a plain-language reading.</p>
+    </Explain>
+  <section aria-label="All variants">
+    <div class="search"><Icon name="search" /><input placeholder="LCT · rs4988235 · 2:136608646 · chr2:136,500,000-136,700,000" bind:value={search} oninput={reset} aria-label="Search" /></div>
+    <div class="filters">
+      <select bind:value={chrom} onchange={reset} aria-label="Chromosome"><option value="">All chromosomes</option>{#each CHROMS as c}<option value={c}>chr{c}</option>{/each}</select>
+      <select bind:value={vtype} onchange={reset} aria-label="Type"><option value="">All types</option><option value="SNV">SNV</option><option value="INS">Insertion</option><option value="DEL">Deletion</option><option value="MNV">MNV</option></select>
+      <select bind:value={zyg} onchange={reset} aria-label="Zygosity"><option value="">Het + hom</option><option value="het">Heterozygous (one copy)</option><option value="hom">Homozygous (both copies)</option></select>
+      <select bind:value={filter} onchange={reset} aria-label="Call"><option value="PASS">Confident (PASS)</option><option value="RefCall">RefCall (matches reference)</option><option value="NoCall">NoCall (undecided)</option><option value="">All records</option></select>
+      <select bind:value={known} onchange={reset} aria-label="Known"><option value="">Known + novel</option><option value="known">With rsID (catalogued)</option><option value="novel">No rsID</option></select>
+      {#if annotated}
+        <select bind:value={impact} onchange={reset} aria-label="Impact"><option value="">Any effect</option><option value="HIGH">High impact (likely breaks protein)</option><option value="MODERATE">Moderate (changes protein)</option><option value="LOW">Low (silent / splice region)</option><option value="MODIFIER">Modifier (non-coding)</option></select>
+        <select bind:value={clin} onchange={reset} aria-label="ClinVar"><option value="">ClinVar: any or none</option><option value="any">In ClinVar</option><option value="plp">Pathogenic / likely pathogenic</option><option value="vus">Uncertain / conflicting</option><option value="drug_response">Drug response</option><option value="risk">Risk factor / association</option><option value="benign">Benign</option></select>
+        <select bind:value={freq} onchange={reset} aria-label="Frequency"><option value="">Any frequency</option><option value="rare">Rare (&lt; 1%)</option><option value="absent">Not in 1000 Genomes</option><option value="common">Common (≥ 5%)</option></select>
+      {/if}
+      <label class="small muted gq">min <Term t="GQ" /> <input type="number" min="0" max="99" bind:value={minGq} oninput={reset} /></label>
+    </div>
+    {#if geneHit}<p class="small muted genehit"><Locus chrom={geneHit.chrom} pos={geneHit.start} /> <span>Showing <strong>{geneHit.symbol}</strong> ({geneHit.description?.replace(/ \[Source.*$/, '') ?? geneHit.biotype}) · chr{geneHit.chrom}:{int(geneHit.start)}–{int(geneHit.end)}</span></p>{/if}
+    {#if searchNote}<p class="small warn">{searchNote}</p>{/if}
+    <div class="row small muted status">
+      <span>{total == null ? 'Counting…' : `${int(total)} matching records`}</span>
+      <span class="faint">· page {page + 1}{total != null ? ` of ${Math.max(1, Math.ceil(total / PAGE))}` : ''} · {ms.toFixed(0)} ms</span>
+      <span class="spacer"></span>
+      <button disabled={page === 0} onclick={() => { page--; selected = null; }}><span class="flip"><Icon name="right" /></span> Prev</button>
+      <button disabled={total != null && (page + 1) * PAGE >= total} onclick={() => { page++; selected = null; }}>Next <Icon name="right" /></button>
+    </div>
+    {#if error}<p class="warn small">{error}</p>{/if}
+    <div class="list" class:busy>
+      <table class="small opens vars">
+        {#if tbl === 'annotations'}
+          <thead><tr><th>Position</th><th>rsID</th><th>Gene</th><th>Effect</th><th>Ref → Alt</th><th>Genotype</th><th class="num"><Term t="Allele frequency" label="Frequency" /></th><th>ClinVar</th><th class="num"><Term t="GQ" /></th></tr></thead>
+          <tbody>
+            {#each rows as r (`${r.chrom}:${r.pos}:${r.ref}:${r.alt}`)}
+              <tr class="r" class:open={selected === r} onclick={() => pick(r)}>
+                <td>{@render opener(r)}</td>
+                <td class="mono">{r.rsid ?? ''}</td>
+                <td><strong>{r.gene ?? ''}</strong></td>
+                <td>{#if r.impact && r.impact !== 'MODIFIER'}<span class="pill {IMPACT_PILL[r.impact]}">{consequenceLabel(r.consequence)}</span>{:else}<span class="faint">{consequenceLabel(r.consequence)}</span>{/if}
+                  {#if r.aa_change}<span class="mono faint"> {aaShort(r.aa_change)}</span>{/if}</td>
+                <td class="mono">{fmtAllele(r.ref)} → {fmtAllele(r.alt)}</td>
+                <td data-label="Genotype">{r.zygosity}</td>
+                <td class="num" data-label="Frequency" title={rarity(r.af_1kg)}>{#if r.af_1kg == null}<span class="faint">not seen</span>{:else}{pct(r.af_1kg)}{/if}</td>
+                <td class:o={r.clinvar_class}>{#if r.clinvar_class}<span class="pill {CLASS_PILL[r.clinvar_class] ?? ''}">{CLASS_LABEL[r.clinvar_class] ?? r.clinvar_class}</span>{/if}</td>
+                <td class="num" data-label="GQ">{r.gq ?? ''}</td>
+              </tr>
+              {#if selected === r}<tr class="detail"><td colspan="9">{@render reading(r)}</td></tr>{/if}
+            {:else}
+              <tr><td colspan="9" class="muted">{busy ? 'Searching…' : 'No variants match these filters.'}</td></tr>
+            {/each}
+          </tbody>
+        {:else}
+          <thead><tr><th>Position</th><th>rsID</th><th>Ref → Alt</th><th>Type</th><th>Genotype</th><th class="num"><Term t="DP" label="Depth" /></th><th class="num"><Term t="AD" label="Reads ref / alt" /></th><th class="num"><Term t="GQ" /></th><th>Call</th></tr></thead>
+          <tbody>
+            {#each rows as r (`${r.chrom}:${r.pos}:${r.ref}:${r.alt}`)}
+              <tr class="r" class:open={selected === r} onclick={() => pick(r)}>
+                <td>{@render opener(r)}</td>
+                <td class="mono">{r.rsid ?? ''}</td>
+                <td class="mono">{fmtAllele(r.ref)} → {fmtAllele(r.alt)}</td>
+                <td>{r.vtype}</td>
+                <td data-label="Genotype"><span class="mono faint">{r.gt}</span> {r.zygosity}</td>
+                <td class="num" data-label="Depth">{r.dp ?? ''}</td>
+                <td class="num" data-label="Reads ref / alt">{r.ad_ref ?? ''} / {r.ad_alt ?? ''}</td>
+                <td class="num" data-label="GQ">{r.gq ?? ''}</td>
+                <td class="o"><span class="pill {r.filter === 'PASS' ? 'pass' : ''}">{r.filter}</span></td>
+              </tr>
+              {#if selected === r}<tr class="detail"><td colspan="9">{@render reading(r)}</td></tr>{/if}
+            {:else}
+              <tr><td colspan="9" class="muted">{busy ? 'Searching…' : 'No records match these filters.'}</td></tr>
+            {/each}
+          </tbody>
+        {/if}
+      </table>
+    </div>
+  </section>
 
   <p class="small faint">Tip: power users can query these tables directly in the <a href="#/sql" onclick={(e) => { e.preventDefault(); go('sql'); }}>SQL tab</a>.</p>
 </div>
 
 <style>
-  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
-  .search { flex: 1 1 320px; }
+  .search { position: relative; margin-bottom: 8px; }
+  .search input { width: 100%; padding: 11px 14px 11px 42px; font-size: 1.05rem; background: var(--panel); }
+  .search > :global(svg) { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--accent); }
+  .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); gap: 8px; margin: 0 0 10px; }
+  .filters select { min-width: 0; font-size: 0.87rem; }
+  .gq { display: inline-flex; align-items: center; gap: 4px; }
   .gq input { width: 64px; margin-left: 4px; }
   .status { margin: 4px 0 8px; }
-  .tablewrap { overflow-x: auto; transition: opacity 0.15s; }
-  .tablewrap.busy { opacity: 0.55; }
-  tbody tr { cursor: pointer; }
-  tbody tr:hover { background: var(--panel-2); }
-  tr.sel { background: color-mix(in srgb, var(--accent) 14%, transparent) !important; }
+  .status button { display: inline-flex; align-items: center; gap: 4px; }
+  .flip { display: inline-flex; transform: scaleX(-1); }
+  .genehit { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin: 0 0 6px; }
+  .list { transition: opacity 0.15s; }
+  .list.busy { opacity: 0.55; }
+  .vars tr.r > td { padding-block: 6px; }
+  .opener { font-size: 0.9em; }
   .warn { color: var(--warn); }
+  .dhead { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; margin: 8px 0; }
+  .dhead h3 { margin: 0; overflow-wrap: anywhere; }
   .reading { font-size: 1rem; max-width: 80ch; }
-  .reads { display: flex; height: 26px; border-radius: 6px; overflow: hidden; font-size: 0.78rem; font-weight: 600; max-width: 520px; }
-  .reads > div { display: flex; align-items: center; justify-content: center; min-width: 46px; color: #04121f; }
-  .ref { background: #94a3b8; }
-  .alt { background: var(--accent-2); }
+  .reads { display: flex; gap: 2px; height: 24px; border-radius: 4px; overflow: hidden; font-size: 0.78rem; font-weight: 600; max-width: 520px; }
+  .reads > div { display: flex; align-items: center; justify-content: center; min-width: 46px; }
+  .ref { background: var(--stain-0); color: var(--text); }
+  .alt { background: var(--mark); color: var(--on-mark); }
   button:disabled { opacity: 0.4; cursor: default; }
-  .ann h4 { margin: 16px 0 4px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .ann h4 { margin: 18px 0 4px; font-size: 0.95rem; }
   .ann p { max-width: 85ch; }
   .afbars { display: grid; gap: 4px; max-width: 520px; font-size: 0.82rem; }
   .afrow { display: grid; grid-template-columns: 130px 1fr 56px; gap: 8px; align-items: center; }
-  .track { height: 8px; background: var(--chip); border-radius: 4px; overflow: hidden; }
-  .fill { height: 100%; background: var(--accent); }
-  .stars { color: var(--warn); letter-spacing: 1px; }
-  .claim { margin-top: 12px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel-2); }
+  .track { height: 6px; background: var(--chip); border-radius: 3px; overflow: hidden; }
+  .fill { height: 100%; background: var(--stain-4); }
+  .stars { color: var(--stain-4); letter-spacing: 1px; }
+  .claim { margin-top: 12px; padding: 10px 14px; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
   .claim ul { margin: 4px 0; padding-left: 18px; }
+  .claim > span { flex: 1 1 260px; }
+  /* On a phone a variant is a block: where and what ClinVar says, the gene and effect, then the rest side by side */
+  @media (max-width: 700px) {
+    .filters { display: grid; grid-template-columns: 1fr 1fr; }
+    .vars tr.r { display: flex; flex-wrap: wrap; gap: 2px 14px; padding-block: 9px; }
+    .vars tr.r > td, .vars tr.r > td:first-child { padding: 0; }
+    .vars tr.r > td:empty { display: none; }
+    .vars tr.r > td:first-child { flex: 1 0 auto; }
+    .vars tr.r > td.o { order: -1; } .vars tr.r > td:first-child { order: -2; }
+  }
 </style>

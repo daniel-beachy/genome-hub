@@ -2,7 +2,7 @@
 // remembered on this device (the owner asked to see everything), and falls back to hidden whenever browser storage is
 // unavailable. A single finding opened on its own stays open until you leave the page.
 import type { Manifest } from './data';
-import { query, useRelease } from './db';
+import { query, useRelease, type Row } from './db';
 
 const KEY = 'reveal-sensitive';
 
@@ -28,4 +28,14 @@ export async function sensitiveIds(m: Manifest): Promise<Set<string>> {
   if (!m.tables.claims) return new Set();
   await useRelease(m);
   return new Set((await query('SELECT claim_id FROM claims WHERE sensitive')).rows.map((r) => `claims:${r.claim_id}`));
+}
+
+export const variantKey = (r: Row) => `${r.chrom}-${r.pos}-${r.ref}-${r.alt}`;
+
+/** Every variant behind a sensitive finding, with that finding's id: for pages that list the same variants on their own. */
+export async function sensitiveVariants(m: Manifest): Promise<Record<string, string>> {
+  if (!m.tables.claims) return {};
+  await useRelease(m);
+  const { rows } = await query('SELECT claim_id, chrom, pos, ref, alt FROM claims WHERE sensitive AND pos IS NOT NULL');
+  return Object.fromEntries(rows.map((r) => [variantKey(r), `claims:${r.claim_id}`]));
 }

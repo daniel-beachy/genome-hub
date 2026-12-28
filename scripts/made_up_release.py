@@ -359,6 +359,9 @@ def tables(sex: str) -> dict[str, list[dict]]:
         }
         for i, (s, st) in enumerate([("claim", "confirmed"), ("claim", "unclear"), ("pgx", "confirmed")])
     ]
+    # the same position as a hidden finding, with a verdict that puts it on the data-quality page
+    c, p = at("FAKEACT")
+    recount.append(recount[1] | {"key": "k-act", "gene": "FAKEACT", "chrom": c, "pos": p})
     out = {
         "claims": claims,
         "variants": variants,
@@ -474,7 +477,32 @@ def tables(sex: str) -> dict[str, list[dict]]:
                 "sources": SRC,
                 "evidence_level": "Limited",
                 "evidence_reasons": ["Made-up"],
-            }
+            },
+            {
+                "chrom": "1",
+                "pos": 200_000_000,
+                "ref": "A",
+                "alt": "G",
+                "rsid": None,
+                "gene": "FAKEPRED",
+                "zygosity": "het",
+                "consequence": "missense",
+                "aa_change": None,
+                "sfari_score": 1,
+                "syndromic": False,
+                "category": "Made-up",
+                "reports": 2,
+                "flagged": True,
+                "revel": 0.8,
+                "gnomad_popmax_af": 0.0001,
+                "gnomad_filtered": False,
+                "af_1kg": None,
+                "am_score": None,
+                "loeuf": 0.2,
+                "sources": SRC,
+                "evidence_level": "Limited",
+                "evidence_reasons": ["Made-up"],
+            },
         ],
         "repeats": [
             {
@@ -640,7 +668,25 @@ def tables(sex: str) -> dict[str, list[dict]]:
                 "vcf_pass_nearby": None,
                 "clinvar_significance": None,
                 "difficult": [],
-            }
+            },
+            {
+                "chrom": "1",
+                "pos": 6,
+                "ref": "A",
+                "alt": "G",
+                "gene": "FAKELEAD",
+                "ref_reads": 10,
+                "alt_reads": 11,
+                "low_mapq_reads": 0,
+                "verdict": "reads_support",
+                "population": "rare",
+                "gnomad_af": 0.001,
+                "af_1kg": None,
+                "vcf_filter": "NoCall",
+                "vcf_pass_nearby": None,
+                "clinvar_significance": "Pathogenic",
+                "difficult": [],
+            },
         ],
     }
     out["highlights"] = highlights(out)
@@ -765,12 +811,12 @@ def documents(sex: str) -> dict[str, dict | list]:
         },
         "secondcall": {
             "matched": 100,
-            "only_bcftools": 1,
+            "only_bcftools": 2,
             "only_vcf": 2,
             "only_vcf_by_kind": {"indel": 1},
-            "verdicts": {"reads_support": 1},
-            "population": {"reads_support": {"rare": 1}},
-            "clinvar_pathogenic": 0,
+            "verdicts": {"reads_support": 2},
+            "population": {"reads_support": {"rare": 2}},
+            "clinvar_pathogenic": 1,
         },
         "knowledge": {
             "evidence_model": "5",
@@ -785,7 +831,7 @@ def documents(sex: str) -> dict[str, dict | list]:
                 }
             },
         },
-        "changes": {"first": True},
+        "changes": changes(),
         "genome_stats": {
             "caveat": "Made-up numbers.",
             "rows": [
@@ -848,6 +894,82 @@ NEEDS_MORE = {
         "ancestry",
     ],
 }
+
+
+def changes() -> dict:
+    """Every kind of change the page can show. The sensitive ones point at findings that are hidden elsewhere, and two
+    of the reclassified variants belong to them without saying so, as in a real release."""
+
+    def moved(cid: str, gene: str, sensitive: bool = False, **kw) -> dict:
+        return {
+            "claim_id": f"variant:{cid}",
+            "section": "health",
+            "subject": gene,
+            "gene": gene,
+            "rsid": None,
+            "chrom": "9",
+            "pos": 7_000_000,
+            "category_label": "Pathogenic",
+            "overall": "Moderate",
+            "statement": f"A made-up statement about {gene}.",
+            "sensitive": sensitive,
+            "why": ["clinvar"],
+        } | kw
+
+    def variant(chrom: str, pos: int, gene: str, old: str, new: str) -> dict:
+        return {
+            "chrom": chrom,
+            "pos": pos,
+            "ref": "A",
+            "alt": "G",
+            "rsid": None,
+            "gene": gene,
+            "old_class": old,
+            "new_class": new,
+            "old_stars": 1,
+            "new_stars": 2,
+            "clinvar_id": 1,
+        }
+
+    grades = {"overall": ["Limited", "Moderate"], "category": ["conflicting", "pathogenic"]}
+    reworded = {"statement": ["Old made-up words.", "New made-up words."]}
+    items = [
+        variant("17", 41_000_000, "FAKEACT", "conflicting", "pathogenic"),
+        variant("7", 5_000_000, "FAKEGONE", "pathogenic", "benign"),
+        variant("9", 7_000_000, "FAKEOPEN", "uncertain", "benign"),
+    ]
+    status = {"kind": "changed", "fields": {"status": ["typical", "made_up"]}, "why": []}
+    return {
+        "schema": 2,
+        "previous": "2025-12-01_000000",
+        "first": False,
+        "knowledge": {"clinvar": ["2025-12-01", "made-up"]},
+        "evidence_model": ["4", "5"],
+        "claims": {
+            "counts": {"added": 1, "removed": 1, "regraded": 2, "changed": 3},
+            "added": [moved("new", "FAKENEW", overall="Limited")],
+            "removed": [moved("7-5000000-A-G:clinvar", "FAKEGONE", True)],
+            "changed": [
+                moved("act", "FAKEACT", True, kind="regraded", fields=grades),
+                moved("open", "FAKEOPEN", kind="regraded", fields=grades | reworded),
+                moved("words", "FAKEWORD", kind="reworded", fields=reworded),
+            ],
+        },
+        "results": {
+            "count": 2,
+            "items": [
+                {"key": "FAKE_FAKEREP", "name": "FAKEREP", "label": "Repeat expansion", "sensitive": True} | status,
+                {"key": "FAKEDRUG", "name": "FAKEDRUG", "label": "Medicine gene", "sensitive": False} | status,
+            ],
+        },
+        "reclassified": {
+            "count": len(items),
+            "review_changed": 1,
+            "detail_changed": 2,
+            "items": items,
+            "by_change": [{"old": i["old_class"], "new": i["new_class"], "n": 1} for i in items],
+        },
+    }
 
 
 def findings() -> dict:

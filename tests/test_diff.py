@@ -96,3 +96,30 @@ def test_a_new_table_is_named_and_unchanged_findings_are_not_counted(tmp_path):
     ch = diff(prev, tmp_path, {k: tmp_path / v["path"] for k, v in new.items()}, {"clinvar": "1"}, "5")
     assert ch["tables"] == {"added": ["highlights"], "removed": []}
     assert summarise(ch) == "new: highlights"
+
+
+def test_a_sensitive_result_stays_sensitive_once_it_is_gone(tmp_path):
+    def repeat(locus, sensitive, status="typical"):
+        return {"locus_id": locus, "gene": locus, "status": status, "overall": "Moderate", "sensitive": sensitive}
+
+    old = _release(tmp_path, "old", {
+        "claims": [_claim("cleared", sensitive=True), _claim("plain")],
+        "repeats": [repeat("GONE", True, "disease_range"), repeat("CLEARED", True, "disease_range"),
+                    repeat("PLAIN", False), repeat("GONEPLAIN", False)]})
+    new = _release(tmp_path, "new", {
+        "claims": [_claim("cleared", overall="Limited"), _claim("plain", overall="Limited")],
+        "repeats": [repeat("CLEARED", False), repeat("PLAIN", False, "intermediate"), repeat("NEW", True)]})
+    ch = diff({"id": "old", "tables": old, "knowledge": {}}, tmp_path,
+              {k: tmp_path / v["path"] for k, v in new.items()}, {}, "5")
+    assert {r["key"]: r["sensitive"] for r in ch["results"]["items"]} == {
+        "GONE": True, "CLEARED": True, "PLAIN": False, "GONEPLAIN": False, "NEW": True}
+    assert {r["claim_id"]: r["sensitive"] for r in ch["claims"]["changed"]} == {"cleared": True, "plain": False}
+
+
+def test_a_table_without_the_flag_is_not_sensitive(tmp_path):
+    gene = {"gene": "TPMT", "diplotype": "*1/*1", "phenotype": "Normal", "activity_score": None}
+    old = _release(tmp_path, "old", {"pgx_genes": [gene, gene | {"gene": "NUDT15"}]})
+    new = _release(tmp_path, "new", {"pgx_genes": [gene]})
+    ch = diff({"id": "old", "tables": old, "knowledge": {}}, tmp_path,
+              {k: tmp_path / v["path"] for k, v in new.items()}, {}, "5")
+    assert [(r["key"], r["sensitive"]) for r in ch["results"]["items"]] == [("NUDT15", False)]

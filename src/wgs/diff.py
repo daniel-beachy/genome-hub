@@ -80,11 +80,14 @@ def diff(prev_manifest: dict | None, prev_root: Path, new_tables: dict[str, Path
               SELECT {old_base} FROM '{oc}' WHERE claim_id NOT IN (SELECT claim_id FROM '{nc}')
               ORDER BY section, claim_id LIMIT {LIMIT}""")
             diffs = " OR ".join(f"o.{f} IS DISTINCT FROM n.{f}" for f in fields)
+            # the old wording is shown too, so a finding that stopped being sensitive is still masked here
+            was_or_is = " OR ".join(f"coalesce({side}.sensitive, false)" for side, p in (("n", nc), ("o", oc))
+                                    if "sensitive" in _cols(con, p)) or "false"
             # "regraded": grade, stars, level or section moved; "reworded": only the explanatory text changed.
             graded = " OR ".join(f"o.{f} IS DISTINCT FROM n.{f}" for f in fields if f != "statement") or "false"
             rows = _rows(con, f"""
               SELECT n.claim_id, n.section, n.subject, n.gene, n.rsid, n.category_label, n.overall,
-                     {"coalesce(n.sensitive, false)" if "sensitive" in _cols(con, nc) else "false"} AS sensitive,
+                     {was_or_is} AS sensitive,
                      CASE WHEN {graded} THEN 'regraded' ELSE 'reworded' END AS change_kind,
                      {"CAST(n.sources AS VARCHAR)" if "sources" in _cols(con, nc) else "NULL"} AS _sources,
                      {', '.join(f'o.{f} AS old_{f}, n.{f} AS new_{f}' for f in fields)}
@@ -174,7 +177,9 @@ def results(con, old_t: dict, prev_root: Path, new_tables: dict[str, Path], ch: 
             continue
         fields = [f for f in spec["fields"] if f in oc and f in nc]
         nm = name if name in oc and name in nc else key
-        sens = "coalesce(n.sensitive, false)" if "sensitive" in nc else "false"
+        # a row that is gone has only its old flag, and one that stopped being sensitive still shows its old value
+        flags = [f"coalesce({side}.sensitive, false)" for side, cols in (("n", nc), ("o", oc)) if "sensitive" in cols]
+        sens = f"({' OR '.join(flags)})" if flags else "false"
 
         def moved(f: str, tol: float | None) -> str:
             if tol is None:

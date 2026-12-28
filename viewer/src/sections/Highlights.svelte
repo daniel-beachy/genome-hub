@@ -91,8 +91,8 @@
               <p class="small why"><span class="faint">Why it’s here:</span> {r.notable_because}</p>
               {#if r.kind === 'pgs' && r.extra}<AbsRisk a={r.extra} compact />{/if}
               <div class="grades small">
-                <span><Term t="Evidence grade" label="Evidence" /> <span class="pill {OVERALL_PILL[r.evidence_level]}">{r.evidence_level ?? '—'}</span></span>
-                <span><Term t="Call confidence" label="Your call" /> <span class="pill {CALL_PILL[r.call_level]}">{r.call_level ?? '—'}</span></span>
+                <span><Term t="Evidence grade" label="Evidence" /> <span class="pill {OVERALL_PILL[r.evidence_level]}">{r.evidence_level ?? 'not graded'}</span></span>
+                <span><Term t="Call confidence" label="Your call" /> <span class="pill {CALL_PILL[r.call_level]}">{r.call_level ?? 'not graded'}</span></span>
               </div>
               <div class="foot small">
                 <span class="srcs">

@@ -11,6 +11,8 @@
   import Line from '../components/Line.svelte';
   import GenomeDepth from '../components/GenomeDepth.svelte';
   import { RECOUNT, DIFFICULT, difficultText } from '../lib/evidence';
+  import NotHere from '../components/NotHere.svelte';
+  import { hasPart } from '../lib/parts';
 
   let { m }: { m: Manifest } = $props();
 
@@ -64,7 +66,7 @@
   const RC_ORDER = ['confirmed', 'weak', 'unclear', 'disagrees', 'not_called', 'not_checkable'];
   const RC_SOURCE: Record<string, string> = { claim: 'Behind your findings', pgx: 'Defining your medicine results' };
   const RC_FLAG: Record<string, string> = { look_alike: 'many reads could belong to look-alike DNA elsewhere', one_strand: 'variant reads come from one reading direction only' };
-  const copiesWord = (n: number | null | undefined) => (n == null ? '—' : ['no copies', 'one copy', 'two copies'][n] ?? `${n} copies`);
+  const copiesWord = (n: number | null | undefined) => (n == null ? 'unknown' : ['no copies', 'one copy', 'two copies'][n] ?? `${n} copies`);
   const shortAllele = (a: string) => (a.length > 6 ? `${a.slice(0, 4)}…(${a.length})` : a);
   const RC_PRIORITY = ['disagrees', 'unclear', 'weak', 'not_called', 'not_checkable', 'confirmed'];
   const rcExceptions = $derived(rc.filter((r) => r.status !== 'confirmed' || (r.flags ?? []).length)
@@ -86,7 +88,7 @@
   };
   const POP: Record<string, string> = { gnomad_filtered: 'gnomAD flags the site', common: 'common (1% or more)', rare: 'rare (under 1%)', not_seen: 'not seen' };
   const VCF_SAID: Record<string, string> = { NoCall: 'looked, couldn’t decide', RefCall: 'looked, saw no variant', PASS: 'called a different change here' };
-  const smallPct = (f: number | null | undefined) => (f == null ? '—' : f >= 0.1 ? pct(f, 0) : f >= 0.01 ? pct(f, 1) : pct(f, 2));
+  const smallPct = (f: number | null | undefined) => (f == null ? 'not measured' : f >= 0.1 ? pct(f, 0) : f >= 0.01 ? pct(f, 1) : pct(f, 2));
   const seenText = (r: any) => (r.population === 'gnomad_filtered' ? 'gnomAD flags this site as unreliable'
     : [r.gnomad_af != null ? `${smallPct(r.gnomad_af)} in gnomAD` : '', r.af_1kg != null ? `${smallPct(r.af_1kg)} in 1000 Genomes` : ''].filter(Boolean).join(', ') || 'not seen in gnomAD or 1000 Genomes');
   const scShown = $derived(sc.filter((r) => ['reads_support', 'reads_flagged'].includes(r.verdict) && r.population !== 'gnomad_filtered'));
@@ -180,19 +182,15 @@
             <Bars data={v.hist.substitutions.map(([s, n]: [string, number]) => ({ label: s, value: n, color: subColor(s) }))} fmt={compact} height={180} rotate />
             <p class="small faint"><span style="color: var(--accent)">Violet</span> = <Term t="Transition" label="transitions" /> (A↔G, C↔T), <span style="color: var(--accent-2)">pink</span> = transversions. Biology makes transitions about twice as common.</p>
           </div>
-          <div>
+          {#if v.hist.het_vaf?.length}<div>
             <h4>Allele balance at heterozygous sites</h4>
-            {#if v.hist.het_vaf?.length}
               <Line points={v.hist.het_vaf} xFmt={(x) => x.toFixed(1)} yFmt={compact} xLabel="share of reads showing the variant (VAF)" marker={{ x: 0.5, label: '50%' }} height={180} />
               <p class="small faint">A clean single sample peaks at 50% — one copy from each parent.</p>
-            {:else}<p class="muted small">This VCF has no read counts.</p>{/if}
-          </div>
-          <div>
+          </div>{/if}
+          {#if v.hist.depth?.length}<div>
             <h4>Read depth at variant sites</h4>
-            {#if v.hist.depth?.length}
               <Line points={v.hist.depth} xFmt={(x) => `${x.toFixed(0)}×`} yFmt={compact} xLabel="reads covering the variant" height={170} />
-            {:else}<p class="muted small">This VCF has no read counts.</p>{/if}
-          </div>
+          </div>{/if}
           <div>
             <h4>Genotype quality (GQ)</h4>
             <Line points={v.hist.gq} xFmt={(x) => x.toFixed(0)} yFmt={compact} xLabel="GQ (Phred: 20 = 99%, 30 = 99.9% confident)" height={170} />
@@ -211,21 +209,21 @@
       </Card>
 
       <div class="grid cols-2">
-        <Card title="Genetic sex check" subtitle="Inferred from the data, independent of what the provider was told.">
-          <div class="row"><span class="kpi">{sex.call ?? '—'}</span><span class="muted">chromosomal sex</span></div>
-          {#if !sex.call}<p class="muted small">Not checked: this release has no X or Y chromosome data to compare.</p>{/if}
+        {#if hasPart('sex', m, qc)}<Card title="Genetic sex check" subtitle="Inferred from the data, independent of what the provider was told.">
+          <div class="row"><span class="kpi">{sex.call ?? 'Unclear'}</span><span class="muted">chromosomal sex</span></div>
+          {#if !sex.call}<p class="muted small">The numbers below don’t clearly fit one X and one Y or two X.</p>{/if}
           <table class="small">
             <tbody>
-              <tr><td>X depth relative to autosomes</td><td class="num">{sex.x_ratio?.toFixed(2)}</td><td class="faint">≈0.5 for one X, ≈1.0 for two</td></tr>
-              <tr><td>Y depth relative to autosomes</td><td class="num">{sex.y_ratio?.toFixed(2)}</td><td class="faint">≈0 without a Y</td></tr>
-              <tr><td>Heterozygous fraction on X (outside <Term t="PAR" />)</td><td class="num">{pct(sex.chrX_nonpar_het_fraction)}</td><td class="faint">near 0 with one X</td></tr>
+              {#if sex.x_ratio != null}<tr><td>X depth relative to autosomes</td><td class="num">{sex.x_ratio?.toFixed(2)}</td><td class="faint">≈0.5 for one X, ≈1.0 for two</td></tr>{/if}
+              {#if sex.y_ratio != null}<tr><td>Y depth relative to autosomes</td><td class="num">{sex.y_ratio?.toFixed(2)}</td><td class="faint">≈0 without a Y</td></tr>{/if}
+              {#if sex.chrX_nonpar_het_fraction != null}<tr><td>Heterozygous fraction on X (outside <Term t="PAR" />)</td><td class="num">{pct(sex.chrX_nonpar_het_fraction)}</td><td class="faint">near 0 with one X</td></tr>{/if}
               <tr><td>Confident SNVs on Y</td><td class="num">{int(sex.chrY_pass_snvs)}</td><td class="faint">thousands with a Y</td></tr>
             </tbody>
           </table>
           <Explain learn="Two copies">
             <p>With one X and one Y, almost the whole X is present in a single copy (<Term t="Hemizygous" label="hemizygous" />), so it shows half the depth and almost no heterozygous sites. This check catches sample swaps and matters later: X-linked conditions are read differently with one X.</p>
           </Explain>
-        </Card>
+        </Card>{/if}
 
         {#if qc.sections.concordance}
         <Card title="Agreement with the provider’s genotype file" subtitle="Two independently produced files compared position by position.">
@@ -270,7 +268,7 @@
               <tbody>
                 {#each rcExceptions as r (r.key)}
                   <tr>
-                    <td><strong>{r.gene ?? '—'}</strong><div class="mono faint">{r.rsid ?? `${r.chrom}:${r.pos}`}</div></td>
+                    <td>{#if r.gene}<strong>{r.gene}</strong>{/if}<div class="mono faint">{r.rsid ?? `${r.chrom}:${r.pos}`}</div></td>
                     <td class="mono" data-label="Change">{shortAllele(r.ref)}→{shortAllele(r.alt)}</td>
                     <td class="num" data-label="Reads: usual / variant">{r.ref_reads} / {r.alt_reads}{#if r.low_mapq_reads}<div class="faint">+{r.low_mapq_reads} placed uncertainly</div>{/if}</td>
                     <td data-label="Call says">{copiesWord(r.expected)}</td>
@@ -394,7 +392,7 @@
               <tbody>
                 {#each scShown as r (`${r.chrom}:${r.pos}:${r.alt}`)}
                   <tr>
-                    <td><strong>{r.gene ?? '—'}</strong><div class="mono faint">{r.chrom}:{r.pos}</div></td>
+                    <td>{#if r.gene}<strong>{r.gene}</strong>{/if}<div class="mono faint">{r.chrom}:{r.pos}</div></td>
                     <td class="mono" data-label="Change">{shortAllele(r.ref)}→{shortAllele(r.alt)}</td>
                     <td class="num" data-label="Reads: usual / variant">{r.ref_reads} / {r.alt_reads}{#if r.low_mapq_reads}<div class="faint">+{r.low_mapq_reads} placed uncertainly</div>{/if}</td>
                     <td data-label="Your variant file">{VCF_SAID[r.vcf_filter] ?? 'no record'}{#if r.vcf_pass_nearby != null}<div class="faint">a different change {r.vcf_pass_nearby} letter{r.vcf_pass_nearby === 1 ? '' : 's'} away</div>{/if}</td>
@@ -413,7 +411,7 @@
                 <thead><tr><th>Gene / position</th><th>Change</th><th class="num">Reads</th><th>Re-count</th><th>Seen in other people</th></tr></thead>
                 <tbody>
                   {#each scOther as r (`${r.chrom}:${r.pos}:${r.alt}`)}
-                    <tr><td><strong>{r.gene ?? '—'}</strong> <span class="mono faint">{r.chrom}:{r.pos}</span></td><td class="mono">{shortAllele(r.ref)}→{shortAllele(r.alt)}</td>
+                    <tr><td>{#if r.gene}<strong>{r.gene}</strong>{/if} <span class="mono faint">{r.chrom}:{r.pos}</span></td><td class="mono">{shortAllele(r.ref)}→{shortAllele(r.alt)}</td>
                       <td class="num">{r.ref_reads} / {r.alt_reads}</td><td>{SC_VERDICT[r.verdict]?.word ?? r.verdict}</td><td>{seenText(r)}</td></tr>
                   {/each}
                 </tbody>
@@ -463,7 +461,7 @@
                 <tr class:alarm={r.band === 6 && r.hom_ref_pct > 2}>
                   <td>{r.kind}</td><td>{r.panel_af_band}</td><td class="num">{compact(r.sites)}</td>
                   <td class="num">{r.hom_ref_pct.toFixed(1)}%</td><td class="num">{r.het_pct.toFixed(1)}%</td><td class="num">{r.hom_alt_pct.toFixed(1)}%</td>
-                  <td class="num faint">{r.missing_pct.toFixed(1)}%</td><td class="num">{r.your_af != null ? pct(r.your_af) : '—'}</td><td class="num faint">{pct(r.panel_af)}</td>
+                  <td class="num faint">{r.missing_pct.toFixed(1)}%</td><td class="num">{r.your_af != null ? pct(r.your_af) : 'none'}</td><td class="num faint">{pct(r.panel_af)}</td>
                 </tr>
               {/each}
             </tbody>
@@ -499,7 +497,7 @@
 
       {#if selfc}
         {@const ok = selfc.counts.fail + selfc.counts.error === 0}
-        <Card title={`Self-checks: ${selfc.counts.pass} of ${selfc.checks.length} passed`} subtitle="Automatic consistency checks run on this release’s own results before it is published — they catch bugs, not biology.">
+        <Card title={`Self-checks: ${selfc.counts.pass} of ${selfc.checks.length - (selfc.counts.skipped ?? 0)} passed${selfc.counts.skipped ? `, ${selfc.counts.skipped} not applicable here` : ''}`} subtitle="Automatic consistency checks run on this release’s own results before it is published — they catch bugs, not biology.">
           <ul class="selfc small">
             {#each selfc.checks as c}
               <li class={c.status}>
@@ -550,6 +548,7 @@
           </table></div>
         </Card>
       {/if}
+      <NotHere {m} page="qc" {qc} />
     </div>
   {/if}
 {:catch e}

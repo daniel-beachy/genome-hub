@@ -14,6 +14,8 @@
   import Explain from '../components/Explain.svelte';
   import PhasePairs from '../components/PhasePairs.svelte';
   import Term from '../components/Term.svelte';
+  import NotHere from '../components/NotHere.svelte';
+  import { hasPart } from '../lib/parts';
   import Icon from '../components/Icon.svelte';
 
   let { m, def }: { m: Manifest; def: SectionDef } = $props();
@@ -181,7 +183,7 @@
           <div class="gene" id={`gene-${g.gene}`} class:open class:untyped={g.call_level === 'Not callable'}>
             <button class="ghd" onclick={() => (openGene = open ? null : g.gene)}>
               <span class="mono gsym">{g.gene}</span>
-              <span class="mono dip2" title={g.diplotype}>{shortDip(g.diplotype) || '—'}</span>
+              <span class="mono dip2" title={g.diplotype}>{shortDip(g.diplotype) || 'not typed'}</span>
               <span class="ph" title={g.phenotype}>{g.phenotype}</span>
               <span class="pill {OVERALL_PILL[g.overall]}" title="Overall confidence: the weaker of evidence and call">{g.overall}</span>
             </button>
@@ -203,7 +205,7 @@
                 <div class="row">
                   <span>Evidence <span class="pill {OVERALL_PILL[g.evidence_level]}">{g.evidence_level}</span></span>
                   <span>Your call <span class="pill {CALL_PILL[g.call_level]}">{g.call_level}</span></span>
-                  <span class="faint">Called by {g.call_source ?? '—'}</span>
+                  {#if g.call_source}<span class="faint">Called by {g.call_source}</span>{/if}
                 </div>
                 <ul class="reasons">
                   {#each [...(g.evidence_reasons ?? []), ...(g.call_reasons ?? [])] as r}<li>{r}</li>{/each}
@@ -236,7 +238,7 @@
         {/each}
       </div>
       {#if untyped.length}
-        <p class="small faint">Not typed: {untyped.map((g) => g.gene).join(', ')} — too many defining positions were unreadable.</p>
+        <p class="small faint">Not typed: {untyped.map((g) => g.gene).join(', ')} — {m.truth_set ? 'this demo has no reads, X chromosome or mitochondrial data to type them from' : 'too many defining positions were unreadable'}.</p>
       {/if}
       <Explain title="Star alleles, diplotypes and why some genes need special tools" learn="Pharmacogenomics">
         <p>Pharmacogenes are described by named versions called <Term t="Star allele" label="star alleles" />: <span class="mono">*1</span> is usually the typical one, other numbers are specific combinations of variants. You have two copies, so your result is a pair — a <Term t="Diplotype" label="diplotype" /> such as <span class="mono">*1/*4</span>.</p>
@@ -244,9 +246,11 @@
       </Explain>
     </Card>
 
+    {#if hasPart('pgx_phase', m)}
     <Card title="Which copy each change is on" subtitle="A star allele is a set of changes on one copy. Where you have two or more changes in a medicine gene, reads that cover them show which sit together.">
       <PhasePairs {m} sections={['pgx']} />
     </Card>
+    {/if}
 
     <Card title="Medicines" subtitle="Every published guideline that matches your genotypes">
       <div class="row search">
@@ -284,18 +288,21 @@
       <Card title="More detail" subtitle="The full PharmCAT report and the evidence behind it">
         <ul class="small">
           {#if reportUrl}<li><a href={reportUrl} target="_blank" rel="noreferrer">Open the full PharmCAT report ↗</a> — the same report a clinical lab would review, with every allele and citation.</li>{/if}
-          <li>Knowledge used: PharmCAT {m.knowledge?.versions?.pharmcat ?? '—'} (CPIC/DPWG/FDA via ClinPGx){#if m.knowledge?.versions?.imgt_hla}, IPD-IMGT/HLA {m.knowledge.versions.imgt_hla}{/if}. Refreshed with <span class="mono">wgs knowledge refresh</span>; changes show on <button class="link inline" onclick={() => go('changes')}>What changed</button>.</li>
+          <li>Knowledge used: PharmCAT {m.knowledge?.versions?.pharmcat ?? ''} (CPIC/DPWG/FDA via ClinPGx){#if m.knowledge?.versions?.imgt_hla}, IPD-IMGT/HLA {m.knowledge.versions.imgt_hla}{/if}. Refreshed with <span class="mono">wgs knowledge refresh</span>; changes show on <button class="link inline" onclick={() => go('changes')}>What changed</button>.</li>
           <li>Your data is GRCh37; PharmCAT is built for GRCh38. Only the ~1,200 positions it checks are translated, each verified against the reference — see <span class="mono">pgx_positions</span> in the SQL tab.</li>
         </ul>
       </Card>
+      {#if !m.truth_set}
       <Card title="Compare with tellmeGen" subtitle="Coming at this checkpoint">
         <p class="small muted">Your tellmeGen download didn’t include their pharmacogenetics report. If you download it from your tellmeGen account and drop it in <span class="mono">WGS/05_Reports</span>, it can be compared gene by gene here.</p>
       </Card>
+      {/if}
     </div>
 
     <Card title="Single-variant drug-response entries (ClinVar)" subtitle="Secondary: single variants ClinVar links to a drug response, many from older research studies. 0★ means a submitter gave no review criteria, so it is graded Limited — a lead, not a finding. The gene-level results above are what prescribers use.">
       <ClaimList {m} section="pgx" groups={['drug_response']} limit={10} empty="No ClinVar drug-response variants." />
     </Card>
+    <NotHere {m} page="pgx" />
   {/if}
 </div>
 
@@ -344,7 +351,7 @@
               {/each}
               {#each d.genes as gname}
                 {@const gr = geneRow(gname)}
-                {#if gr}<button class="link" onclick={() => { openGene = gname; document.getElementById(`gene-${gname}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }}>Your {gname}: {gr.diplotype ?? '—'} ({gr.phenotype}) →</button><br />{/if}
+                {#if gr}<button class="link" onclick={() => { openGene = gname; document.getElementById(`gene-${gname}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }}>Your {gname}: {gr.diplotype ?? 'not typed'} ({gr.phenotype}) →</button><br />{/if}
               {/each}
             </div>
           {/if}

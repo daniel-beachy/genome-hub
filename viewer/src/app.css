@@ -15,6 +15,7 @@
   color-scheme: light;
 }
 * { box-sizing: border-box; }
+@media (min-width: 901px) { html { scrollbar-gutter: stable; } } /* pages of different length don't shift sideways */
 html, body { margin: 0; background: var(--bg); color: var(--text); }
 body { font: 15px/1.55 'Archivo Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
 a { color: var(--accent); text-decoration: none; }

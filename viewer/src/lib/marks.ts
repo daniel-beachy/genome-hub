@@ -22,7 +22,7 @@ function branches(m: Manifest): string[] {
   if (t.pgx_genes && t.genes) out.push(`SELECT g.gene, 'pgx_genes', 'pgx', g.gene, 'Medicine gene', g.phenotype,
     ${place('g.gene', 'x.chrom')}, ${place('g.gene', 'x.start')}, NULL, g.overall, false FROM pgx_genes g
     WHERE g.phenotype_class NOT IN ('normal', 'genotype', 'other', 'no_result')`);
-  if (t.trait_snps) out.push(`SELECT rsid, 'trait_snps', 'traits', gene, label, 'Genotype ' || genotype || '. ' || effect_text, chrom, pos, NULL, overall, false
+  if (t.trait_snps) out.push(`SELECT rsid, 'trait_snps', 'traits', gene, label, 'Genotype ' || genotype || '. ' || coalesce(effect_text, 'The study does not say which allele has the effect.'), chrom, pos, NULL, overall, false
     FROM trait_snps WHERE overall <> 'Not callable'`);
   if (t.special_genes && t.genes) out.push(`SELECT s.gene, 'special_genes', 'carrier', s.gene, 'Hard-to-read gene', s.statement,
     ${place('s.gene', 'x.chrom')}, ${place('s.gene', 'x.start')}, NULL, s.overall, false

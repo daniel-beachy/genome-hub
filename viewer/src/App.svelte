@@ -2,6 +2,8 @@
   import { loadIndex, loadManifest, loadDoc, loadFindings, type Index, type Manifest } from './lib/data';
   import { route, go } from './lib/router.svelte';
   import { SECTION_DEFS, GROUPS } from './lib/sections';
+  import Missing from './sections/Missing.svelte';
+  import { hasPage, missingParts, missingTitle } from './lib/parts';
   import Icon from './components/Icon.svelte';
   import Overview from './sections/Overview.svelte';
   import QC from './sections/QC.svelte';
@@ -30,10 +32,12 @@
   let m = $state<Manifest | null>(null);
   let error = $state('');
   let sections = $state<any[]>([]);
-  let sex = $state<string | undefined>();
+  let qc = $state<any>(null);
+  const sex = $derived<string | undefined>(qc?.inferred_sex?.call ?? undefined);
   let findings = $state<any | null>(null);
   loadFindings().then((f) => (findings = f));
-  const navDefs = $derived(SECTION_DEFS.filter((s) => s.id !== 'findings' || findings));
+  const navDefs = $derived(SECTION_DEFS.filter((s) => (s.id !== 'findings' || findings) && (!m || hasPage(s.id, m))));
+  const gaps = $derived(!!m && SECTION_DEFS.some((s) => !hasPage(s.id, m!) || missingParts(s.id, m!, qc).length));
 
   loadIndex().then((i) => { index = i; releaseId = i.latest ?? i.releases[0]?.id; })
     .catch((e) => (error = `Could not find any analysis results (${e}). Run the pipeline, then reopen the dashboard.`));
@@ -44,12 +48,15 @@
     loadManifest(entry).then(async (mm) => {
       m = mm;
       sections = (await loadDoc(mm, 'sections')) ?? [];
-      sex = (await loadDoc<any>(mm, 'qc'))?.inferred_sex?.call;
+      qc = await loadDoc<any>(mm, 'qc');
     }).catch((e) => (error = String(e)));
   });
 
   const def = $derived(SECTION_DEFS.find((s) => s.id === route.tab) ?? SECTION_DEFS[0]);
-  $effect(() => { document.title = `${def.title} · Genome Hub`; });
+  // A page this release has no results for opens the list of what's missing, whether typed, linked or bookmarked.
+  const missing = $derived(route.tab === 'missing' || (!!m && !hasPage(def.id, m)));
+  const here = $derived(missing && m ? missingTitle(m) : def.title);
+  $effect(() => { document.title = `${here} · Genome Hub`; });
 </script>
 
 <svelte:window onkeydown={(e) => { if (e.key === 'Escape') menuOpen = false; }} />
@@ -59,7 +66,7 @@
   <header>
     <div class="bar">
       <a class="brand" href="#/overview"><img src="./favicon.svg" alt="" width="26" height="26" /><span>Genome Hub</span></a>
-      <span class="here narrow">{def.title}</span>
+      <span class="here narrow">{here}</span>
       <button class="menu" aria-expanded={menuOpen} aria-controls="nav" onclick={() => (menuOpen = !menuOpen)}><Icon name={menuOpen ? 'close' : 'menu'} /> Menu</button>
     </div>
     <div class="side" id="nav" class:open={menuOpen}>
@@ -68,11 +75,17 @@
           <div class="group">
             {#if label}<p class="narrow">{label}</p>{/if}
             {#each navDefs.filter((s) => s.group === g) as s (s.id)}
-              <a href={`#/${s.id}`} class:active={def.id === s.id} aria-current={def.id === s.id ? 'page' : undefined}
+              <a href={`#/${s.id}`} class:active={!missing && def.id === s.id} aria-current={!missing && def.id === s.id ? 'page' : undefined}
                 onclick={(e) => { e.preventDefault(); menuOpen = false; go(s.id); }}><Icon name={s.icon} /> {s.title}</a>
             {/each}
           </div>
         {/each}
+        {#if m && gaps}
+          <div class="group">
+            <a href="#/missing" class:active={missing} aria-current={missing ? 'page' : undefined}
+              onclick={(e) => { e.preventDefault(); menuOpen = false; go('missing'); }}><Icon name="puzzle" /> {missingTitle(m)}</a>
+          </div>
+        {/if}
       </nav>
       <div class="foot small">
         <button class="theme" type="button" onclick={() => (theme = theme === 'dark' ? 'light' : 'dark')}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /> {theme === 'dark' ? 'Light' : 'Dark'} theme</button>
@@ -102,6 +115,7 @@
     <div class="card"><h2>No data yet</h2><p>{error}</p><p class="small muted">The dashboard looks for <code>wgs-data/releases/index.json</code> next to (or above) the launcher.</p></div>
   {:else if !m}
     <p class="muted">Loading your genome…</p>
+  {:else if missing}<Missing {m} {qc} status={sections} focus={route.tab === 'missing' ? '' : def.id} />
   {:else if def.id === 'overview'}<Overview {m} index={index!} />
   {:else if def.id === 'qc'}<QC {m} />
   {:else if def.id === 'changes'}<Changes {m} index={index!} />

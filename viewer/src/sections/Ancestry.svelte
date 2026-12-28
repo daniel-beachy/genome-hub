@@ -12,6 +12,8 @@
   import Card from '../components/Card.svelte';
   import Explain from '../components/Explain.svelte';
   import Term from '../components/Term.svelte';
+  import NotHere from '../components/NotHere.svelte';
+  import { hasPart } from '../lib/parts';
   import Icon from '../components/Icon.svelte';
 
   let { m, def }: { m: Manifest; def: SectionDef; sex?: string } = $props();
@@ -99,7 +101,7 @@
   {:else if !comps.length && !haps.length}<p class="muted small">Ancestry was not computed for this release (needs the polygenic-score stage’s PCA or a VCF).</p>
   {:else}
     {#if comps.length}
-      <Card title="1 · Continental make-up" subtitle="Your DNA written as the closest mix of the five 1000 Genomes continental groups. Shares below a group’s noise floor can’t be told apart from zero.">
+      <Card title="Continental make-up" subtitle="Your DNA written as the closest mix of the five 1000 Genomes continental groups. Shares below a group’s noise floor can’t be told apart from zero.">
         <div class="stack" role="img" aria-label={detected.map((c) => `${NAME[c.superpop]} ${pct(c.share)}`).join(', ')}>
           {#each detected as c (c.superpop)}<span style:width="{c.share * 100}%" style:background={superColour(c.superpop)} title="{NAME[c.superpop]} {pct(c.share)}"></span>{/each}
         </div>
@@ -124,7 +126,7 @@
     {/if}
 
     {#if pts.length && global && you}
-      <Card title="2 · You among the reference people" subtitle={rpts.length ? 'Each dot is one reference person; the ring is you. Left: the two main ancestry axes (1000 Genomes). Right: the reference people of your main group, from both panels, on the first two axes of a PCA within that group.' : 'Each dot is one 1000 Genomes person; the ring is you. Left: the two main ancestry axes. Right: the people in your main group, on the two axes that best separate its populations.'}>
+      <Card title="You among the reference people" subtitle={rpts.length ? 'Each dot is one reference person; the ring is you. Left: the two main ancestry axes (1000 Genomes). Right: the reference people of your main group, from both panels, on the first two axes of a PCA within that group.' : 'Each dot is one 1000 Genomes person; the ring is you. Left: the two main ancestry axes. Right: the people in your main group, on the two axes that best separate its populations.'}>
         <div class="plots">
           <figure>
             <svg viewBox="0 0 {W} {H}" role="img" aria-label="Ancestry PCA, axes 1 and 2">
@@ -162,7 +164,7 @@
     {/if}
 
     {#if pops.length && near}
-      <Card title="3 · Nearest reference population" subtitle="Which {NAME[main ?? ''] ?? ''} populations your 10 nearest reference people come from, and how well the method separates them.">
+      <Card title="Nearest reference population" subtitle="Which {NAME[main ?? ''] ?? ''} populations your 10 nearest reference people come from, and how well the method separates them.">
         <p><strong>Closest:</strong> {near.group.map(popName).join(' or ')}{' '}<span class="pill {OVERALL_PILL[near.overall]}">{near.overall}</span></p>
         <ul class="small">{#each near.evidence_reasons ?? [] as r}<li>{r}.</li>{/each}</ul>
         <table class="t small">
@@ -174,7 +176,7 @@
                 <td><i class="dot" style:background={popColour(p.code)}></i>{#if p.url}<a href={p.url} target="_blank" rel="noreferrer">{p.description ?? p.code}</a>{:else}{p.description ?? p.code}{/if} <span class="faint">({p.panel?.startsWith('HGDP') ? 'HGDP' : p.code}{p.samples ? `, ${p.samples} people` : ''})</span></td>
                 <td data-label="Your 10 nearest"><span class="nb"><span style:width="{p.neighbours * 10}%"></span></span> {p.neighbours}</td>
                 <td data-label="Method accuracy">{Math.round(p.loo_recall * 100)}%</td>
-                <td class="faint" data-label="Often confused with">{Object.entries(cw).filter(([, v]) => (v as number) >= 0.05).map(([k, v]) => `${short(k)} ${Math.round((v as number) * 100)}%`).join(', ') || '—'}</td>
+                <td class="faint" data-label="Often confused with">{Object.entries(cw).filter(([, v]) => (v as number) >= 0.05).map(([k, v]) => `${short(k)} ${Math.round((v as number) * 100)}%`).join(', ') || 'none above 5%'}</td>
               </tr>
             {/each}
           </tbody>
@@ -184,7 +186,7 @@
       </Card>
     {/if}
 
-    <Card title="4 · Maternal and paternal lineages" subtitle="Haplogroups: branches of the human family tree read from DNA passed down one line, almost unchanged.">
+    {#if haps.length || doc?.paternal_note}<Card title="Maternal and paternal lineages" subtitle="Haplogroups: branches of the human family tree read from DNA passed down one line, almost unchanged.">
       <div class="lines">
         {#each haps as h (h.line)}
           {@const path = parse(h.path).filter((p: any) => p.state === 'D')}
@@ -203,9 +205,9 @@
           </div>
         {/each}
         {#if doc?.paternal_note}<div class="line"><div class="faint small">Father’s line · Y chromosome</div><p class="small">{doc.paternal_note}.</p></div>{/if}
-        {#if !haps.length}<p class="muted small">No haplogroups in this release (needs the haplo tools: <code>pixi install -e haplo</code>).</p>{/if}
       </div>
-    </Card>
+    </Card>{/if}
+    <NotHere {m} page="ancestry" />
   {/if}
 </div>
 

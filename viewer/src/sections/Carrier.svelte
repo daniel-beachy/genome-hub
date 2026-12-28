@@ -12,6 +12,8 @@
   import PhasePairs from '../components/PhasePairs.svelte';
   import Explain from '../components/Explain.svelte';
   import Term from '../components/Term.svelte';
+  import NotHere from '../components/NotHere.svelte';
+  import { hasPart } from '../lib/parts';
   import Icon from '../components/Icon.svelte';
 
   let { m, def }: { m: Manifest; def: SectionDef } = $props();
@@ -75,12 +77,17 @@
     <ClaimList {m} section="carrier" onrows={(r) => (rows = r)} empty="No carrier findings: none of your variants is a known pathogenic variant in a recessive gene." />
   </Card>
 
+  {#if hasPart('carrier_phase', m)}
   <Card title="Two changes in one gene" subtitle="Your VCF can’t say whether two changes in one gene sit on the same copy or on different ones. Reads that cover both can; the primer explains why that matters for recessive genes.">
     <PhasePairs {m} sections={['carrier', 'health', 'mixed']} />
   </Card>
+  {/if}
+  {#if hasPart('special', m)}
   <Card title="Genes that need special tools" subtitle="Two common carrier genes have a near-identical twin elsewhere in the genome, so the standard VCF can’t read them. Specialised callers re-read them from your reads by counting copies and the few letters that tell the twins apart.">
     <SpecialGenes {m} />
   </Card>
+  {/if}
+  <NotHere {m} page="carrier" />
 </div>
 
 <style>

@@ -16,7 +16,7 @@
         <div class="r">
           <div class="v">{fmt(r.value)}</div>
           <div><strong>{r.label}</strong>{#if r.homozygous != null} <span class="faint">({r.homozygous} on both copies)</span>{/if}
-            <div class="small">Typical genome: <strong>{r.typical}</strong>{#if r.in_range === true} <span class="pill pass">within the typical range</span>{:else if r.in_range === false} <span class="pill partial">outside the typical range</span>{/if}</div>
+            <div class="small">Typical genome: <strong>{r.typical}</strong>{#if r.in_range === true}{' '}<span class="pill pass">within the typical range</span>{:else if r.in_range === false}{' '}<span class="pill partial">outside the typical range</span>{/if}</div>
             <div class="small faint">{r.definition}.</div>
             <blockquote class="small">“{r.quote}” — <a href={r.source.fulltext ?? r.source.url} target="_blank" rel="noreferrer">{r.source.source}</a></blockquote>
           </div>

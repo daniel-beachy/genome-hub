@@ -81,5 +81,13 @@ reads, so whatever is read from reads is missing. Release 2026-10-22_080501, loo
 | Variants | 3.89 M confident variants | A dash in the frequency column means the panel has no such variant: a real answer, not a gap | |
 | SQL, Learn | everything | nothing | |
 
-New results for Ancestry and polygenic scores would need the full pipeline and its drive, so the plan is to say plainly
-what isn't in the demo rather than to fill it.
+Since then the parts with nothing to show are left out of the pages and the menu, and listed on "Not in this demo" with a
+line on what each would show (`viewer/src/lib/parts.ts`; a private release says "Not in this release"). A page that gains a
+new part needs an entry there.
+
+**Checking for blanks:** `python scripts/made_up_release.py OUT` writes an invented release that has every table, and
+`node viewer/scripts/check-pages.mjs OUT --full` opens every page and fails on a missing part, a dash standing alone, an
+error or sideways scrolling. Run it without `--full` on the unpacked demo data. Run both after changing a page.
+
+New results for Ancestry and polygenic scores would need the full pipeline and its drive, so the demo says plainly
+what isn't there rather than filling it.

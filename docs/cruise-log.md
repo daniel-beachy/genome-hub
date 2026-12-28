@@ -13,6 +13,7 @@ Newest last. One line per event: `YYYY-MM-DD HH:MM UTC | lock, done or blocked |
 2026-12-28 15:06 UTC | lock | G3 (with B7)
 2026-12-28 15:22 UTC | done | G3 | Published (workflow green), the four public pages opened live at 1440 and 375 px. Highlights, Claude's findings, Medicines, Health and Carrier have the new look: page titles instead of banners, ruled lists instead of boxes, no emoji, highlights grouped by grade with their place on a chromosome, enzyme speeds as marks on a scale, inheritance drawn as chromosome pairs, findings as blocks on a phone. viewer/scripts/page-text.mjs compared the text of the old and new pages with every row opened, on the demo and on the made-up full release: every caveat and grade is still there, and only headings and a few layout words changed. 226 Python tests and all page checks pass. Not checked: the owner's real release, Safari, Firefox, a real phone. wip-G3 is merged but could not be deleted from the cloud. Subagents: none
 2026-12-28 15:22 UTC | done | B7 | Done with G3. One shared reveal setting; the gene list, the deletion scan, repeats and pairs of changes count hidden findings without naming them, and no gene is called clear while one is hidden. check-pages.mjs --full checks Highlights, Health and Carrier before revealing, after it and after hiding again; it fails on the old pages. Subagents: none
+2026-12-28 16:06 UTC | lock | G4
 
 ## For the owner
 

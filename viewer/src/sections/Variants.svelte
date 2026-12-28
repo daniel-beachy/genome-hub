@@ -132,7 +132,7 @@
     selected = r;
     callable = '';
     detail = {};
-    const key = `chrom = ${sqlString(r.chrom)} AND pos = ${r.pos} AND alt = ${sqlString(r.alt)}`;
+    const key = `chrom = ${sqlString(r.chrom)} AND pos = ${r.pos} AND ref = ${sqlString(r.ref)} AND alt = ${sqlString(r.alt)}`;
     (async () => {
       const v = (await query(`SELECT * FROM variants WHERE ${key} LIMIT 1`)).rows[0];
       const a = annotated ? (await query(`SELECT * FROM annotations WHERE ${key} LIMIT 1`)).rows[0] : undefined;
@@ -192,7 +192,7 @@
         {#if tbl === 'annotations'}
           <thead><tr><th>Position</th><th>rsID</th><th>Gene</th><th>Effect</th><th>Ref → Alt</th><th>Genotype</th><th class="num"><Term t="Allele frequency" label="Frequency" /></th><th>ClinVar</th><th class="num"><Term t="GQ" /></th></tr></thead>
           <tbody>
-            {#each rows as r (r.chrom + r.pos + r.alt)}
+            {#each rows as r (`${r.chrom}:${r.pos}:${r.ref}:${r.alt}`)}
               <tr class:sel={selected === r} onclick={() => pick(r)}>
                 <td class="mono">{r.chrom}:{int(r.pos)}</td>
                 <td class="mono">{r.rsid ?? ''}</td>
@@ -212,7 +212,7 @@
         {:else}
           <thead><tr><th>Position</th><th>rsID</th><th>Ref → Alt</th><th>Type</th><th>Genotype</th><th class="num"><Term t="DP" label="Depth" /></th><th class="num"><Term t="AD" label="Reads ref / alt" /></th><th class="num"><Term t="GQ" /></th><th>Call</th></tr></thead>
           <tbody>
-            {#each rows as r (r.chrom + r.pos + r.alt)}
+            {#each rows as r (`${r.chrom}:${r.pos}:${r.ref}:${r.alt}`)}
               <tr class:sel={selected === r} onclick={() => pick(r)}>
                 <td class="mono">{r.chrom}:{int(r.pos)}</td>
                 <td class="mono">{r.rsid ?? ''}</td>

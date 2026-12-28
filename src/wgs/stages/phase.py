@@ -134,7 +134,13 @@ def _phase(ctx: Context) -> dict:
         run([_tool(), "phase", "--reference", str(fasta), "--ignore-read-groups", "--indels", "-o",
              str(phased_vcf), str(sub), str(aln.path)], log=log)
         write_json(key_file, key)
-    calls = _phased(phased_vcf) if bed_text else {}
+    calls = {}
+    if bed_text:
+        # The findings' positions and letters are left-aligned (ADR-033), and the raw VCF's may not be
+        aligned = ctx.scratch / "phased.aligned.vcf"
+        run(["bcftools", "norm", "-f", str(fasta), "-c", "w", "-Ov", "-o", str(aligned), str(phased_vcf)], log=log)
+        calls = _phased(aligned)
+        aligned.unlink()
     rows = []
     for gene, g in want.groupby("gene"):
         recs = g.to_dict("records")
@@ -182,7 +188,7 @@ def _available(ctx: Context) -> str | None:
 
 
 STAGE = Stage(
-    name="phase", version="2", title="Read-backed phasing (WhatsHap) of genes with findings", fn=_phase,
+    name="phase", version="3", title="Read-backed phasing (WhatsHap) of genes with findings", fn=_phase,
     inputs=_inputs, outputs=lambda ctx: [out_table(ctx), out_summary(ctx)], available=_available,
     params=lambda ctx: {"groups": list(GROUPS), "skip": sorted(SKIP_GENES), "pad": PAD},
 )

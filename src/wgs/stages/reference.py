@@ -178,8 +178,9 @@ def vcf_contigs(ctx: Context) -> dict[str, int | None]:
     """Contigs that hold records in the VCF, with the length its header gives (None when it gives none)."""
     import pysam
 
-    from .variants import vcf_file, vcf_with_index
+    from .variants import ensure_index, vcf_file, vcf_with_index
 
+    ensure_index(ctx)
     res = run(["bcftools", "index", "-s", vcf_with_index(ctx)], capture=True)
     used = [ln.split("\t")[0] for ln in res.stdout.splitlines() if ln.strip()]
     with pysam.VariantFile(str(vcf_file(ctx))) as vf:

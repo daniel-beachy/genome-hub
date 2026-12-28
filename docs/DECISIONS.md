@@ -346,7 +346,7 @@ Each entry gives the decision, the alternatives considered, and why. Newest at t
   - *single-gene findings* (`claims`, Health, group `monogenic`) and *carrier results* (every `carrier` claim);
   - *computer predictions* (group `predicted`): kept, because they are where a rare change in a disease gene would first show up, but they are always Limited and labelled "a hypothesis";
   - *risk factors* graded at least Moderate (most common-variant risks are Limited and small; listing 50 of them would bury everything else);
-  - *medicine genes* whose phenotype class isn't normal (poor, intermediate, decreased, increased, rapid, ultrarapid, positive), with the number of medicines whose CPIC/DPWG advice differs (`pgx_drugs.tier = 'change'` on a guideline row that matched the genotype, counted once per drug; FDA label rows never set a bucket);
+  - *medicine genes* whose phenotype class isn't normal (poor, intermediate, decreased, increased, rapid, ultrarapid, positive, increased risk, deficient, variable, susceptible; the last four were missing until 2026-12-28, which left out G6PD, HLA, MT-RNR1 and RYR1 results), but not one whose effect is uncertain, with the number of medicines whose CPIC/DPWG advice differs (`pgx_drugs.tier = 'change'` on a guideline row that matched the genotype, counted once per drug; FDA label rows never set a bucket);
   - *HLA associations* the HLA scan marks notable (you carry the type, or a rule-out type is absent);
   - *polygenic scores* for a featured trait (one with a section) at or below the 5th or at or above the 95th percentile (median across studies, ADR-019) whose studies don't disagree;
   - *single-variant traits* graded at least Moderate where fewer than 1 in 4 people share your genotype (`genotype_share` < 0.25);

@@ -11,6 +11,8 @@
   import Card from '../components/Card.svelte';
   import Term from '../components/Term.svelte';
   import GenomeStats from '../components/GenomeStats.svelte';
+  import NotHere from '../components/NotHere.svelte';
+  import { hasPage, hasPart } from '../lib/parts';
   import Icon from '../components/Icon.svelte';
   import Karyogram from '../components/Karyogram.svelte';
 
@@ -18,7 +20,7 @@
   const load = $derived(Promise.all([loadDoc(m, 'qc'), loadDoc(m, 'coverage'), loadDoc(m, 'knowledge'), loadDoc(m, 'annotate')]));
   let hasFindings = $state(false);
   loadFindings().then((f) => (hasFindings = !!f));
-  const tiles = $derived(SECTION_DEFS.filter((s) => s.id !== 'overview' && (s.id !== 'findings' || hasFindings)));
+  const tiles = $derived(SECTION_DEFS.filter((s) => s.id !== 'overview' && (s.id !== 'findings' || hasFindings) && hasPage(s.id, m)));
 
   let marks = $state<Mark[]>([]);
   let status = $state<'loading' | 'ready' | 'failed'>('loading');
@@ -122,7 +124,7 @@
           <p class="hide"><Icon name={reveal ? 'unlock' : 'lock'} /> <span>{reveal ? `${nHidden} findings about serious conditions are on the map.` : `${nHidden} findings about serious conditions are left off the map until you choose to look.`} None is a diagnosis.</span>
             <button onclick={toggleReveal}>{reveal ? 'Hide them again' : 'Put them on the map'}</button></p>
         {/if}
-        <p class="faint">Where a mark covers one copy, it is always drawn on the left: which of the two carries it is usually not known. Polygenic scores, HLA types and ancestry have no single place, so they are only in their sections.{#if mito} {mito} finding{mito > 1 ? 's are' : ' is'} in the mitochondrial DNA, a separate small ring that is not drawn.{/if}
+        <p class="faint">Where a mark covers one copy, it is always drawn on the left: which of the two carries it is usually not known. Polygenic scores, HLA types and ancestry have no single place, so they are only in their sections.{#if mito}{' '}{mito} finding{mito > 1 ? 's are' : ' is'} in the mitochondrial DNA, a separate small ring that is not drawn.{/if}
           The bands are the pattern a lab sees after Giemsa staining, the same for everyone. This is a learning tool, not a medical test or diagnosis.</p>
       </div>
     </section>
@@ -137,7 +139,7 @@
       </dl>
     {/if}
 
-    {#if m.documents.genome_stats}
+    {#if hasPart('genome_stats', m)}
       <Card title="How your genome compares" subtitle="Your counts next to the typical genome in the 1000 Genomes Project, where the definitions are close enough to compare.">
         <GenomeStats {m} />
       </Card>
@@ -154,6 +156,8 @@
         {/each}
       </div>
     </section>
+
+    <NotHere {m} page="overview" />
 
     <div class="grid cols-2">
       <Card title="How confident is each claim?" subtitle="Every finding carries two grades — how strong the science is, and how sure we are of your genotype. The overall grade is the weaker of the two.">

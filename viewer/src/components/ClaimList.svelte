@@ -90,7 +90,7 @@
               <td><strong>{r.gene ?? r.subject}</strong><div class="mono faint">{r.rsid ?? (r.chrom ? `${r.chrom}:${r.pos}` : r.subject !== r.gene ? r.subject : r.kind)}</div></td>
               <td><span class="pill {CLASS_PILL[r.category] ?? ''}">{r.category_label}</span>{#if r.category !== 'predicted'} <span class="stars" title={STAR_WORD[r.clinvar_stars]}>{stars(r.clinvar_stars)}</span>{/if}
                 {#if r.acmg_sf}<span class="pill acmg" title="On the ACMG secondary-findings list: genes where a finding is medically actionable">ACMG SF</span>{/if}
-                <div class="cond">{r.conditions || '—'}</div></td>
+                <div class="cond">{r.conditions || 'No condition named'}</div></td>
               <td><span class="mono">{r.genotype}</span><div class="faint">{copiesWord(r)}</div>
                 {#if r.role && ROLE[r.role] && r.section !== 'pgx' && r.section !== 'traits'}<span class="pill {ROLE[r.role][1]}" title={r.role_reason ?? ''}>{ROLE[r.role][0]}</span>{/if}
                 {#if r.alt_is_major}<span class="pill" title="The reference genome carries the rarer allele here; the listed 'variant' is what most people have. See Reference genome in the primer.">majority allele</span>{/if}</td>
@@ -161,7 +161,7 @@
                     <summary>Who says so: {subs.length}{subs.length >= 25 ? '+' : ''} lab submission{subs.length > 1 ? 's' : ''} to ClinVar
                       ({Object.entries(subs.reduce((a: any, x: any) => ((a[x.class] = (a[x.class] ?? 0) + 1), a), {})).map(([k, n]) => `${n} ${(CLASS_LABEL[k] ?? k).toLowerCase()}`).join(', ')})</summary>
                     <table><thead><tr><th>Lab</th><th>Verdict</th><th>For</th><th>Evaluated</th></tr></thead><tbody>
-                      {#each subs as x}<tr><td>{x.submitter}</td><td><span class="pill {CLASS_PILL[x.class] ?? ''}">{x.significance}</span></td><td class="faint">{x.conditions.join('; ')}</td><td class="mono faint">{x.evaluated ?? '—'}</td></tr>{/each}
+                      {#each subs as x}<tr><td>{x.submitter}</td><td><span class="pill {CLASS_PILL[x.class] ?? ''}">{x.significance}</span></td><td class="faint">{x.conditions.join('; ')}</td><td class="mono faint">{x.evaluated ?? 'undated'}</td></tr>{/each}
                     </tbody></table>
                   </details>
                 {/if}

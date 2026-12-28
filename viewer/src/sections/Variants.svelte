@@ -160,7 +160,7 @@
 </script>
 
 <div class="grid">
-  <Card title="Variant explorer" subtitle="Every position where your genome differs from the reference — about 4.6 million confident calls.">
+  <Card title="Variant explorer" subtitle="Every position where your genome differs from the reference.">
     <Explain learn="Variants: how your genome differs">
       <p>Each row is one <Term t="Variant" label="variant" />: a position (<em>chromosome : position</em>), the <Term t="REF" label="reference letter(s)" /> and <Term t="ALT" label="your letter(s)" />, and your <Term t="Genotype" label="genotype" /> — whether you carry it on one copy (<Term t="Heterozygous" label="het" />) or both (<Term t="Homozygous" label="hom" />). Most variants are common and harmless; this table shows the raw evidence, and later sections decide which ones mean something. Click a row for a plain-language reading.</p>
     </Explain>
@@ -201,7 +201,7 @@
                   {#if r.aa_change}<span class="mono faint"> {aaShort(r.aa_change)}</span>{/if}</td>
                 <td class="mono">{fmtAllele(r.ref)} → {fmtAllele(r.alt)}</td>
                 <td>{r.zygosity}</td>
-                <td class="num" title={rarity(r.af_1kg)}>{pct(r.af_1kg)}</td>
+                <td class="num" title={rarity(r.af_1kg)}>{#if r.af_1kg == null}<span class="faint">not seen</span>{:else}{pct(r.af_1kg)}{/if}</td>
                 <td>{#if r.clinvar_class}<span class="pill {CLASS_PILL[r.clinvar_class] ?? ''}">{CLASS_LABEL[r.clinvar_class] ?? r.clinvar_class}</span>{/if}</td>
                 <td class="num">{r.gq ?? ''}</td>
               </tr>
@@ -252,7 +252,7 @@
         </div>
       {/if}
       <div class="grid cols-3 small" style="margin-top: 10px">
-        <div><div class="faint">Genotype quality</div><strong>{r.gq ?? '—'}</strong> <span class="faint">{r.gq != null ? `(≈${(100 - 100 * Math.pow(10, -r.gq / 10)).toFixed(r.gq >= 30 ? 2 : 1)}% confident)` : ''}</span></div>
+        <div><div class="faint">Genotype quality</div><strong>{r.gq ?? 'not given'}</strong> <span class="faint">{r.gq != null ? `(≈${(100 - 100 * Math.pow(10, -r.gq / 10)).toFixed(r.gq >= 30 ? 2 : 1)}% confident)` : ''}</span></div>
         <div><div class="faint">Coverage at this spot</div>{callable ? (callableWord[callable] ?? callable) : '…'}</div>
         <div><div class="faint">Multi-allelic site</div>{r.multiallelic ? 'Yes — more than one alternative letter here' : 'No'}</div>
       </div>

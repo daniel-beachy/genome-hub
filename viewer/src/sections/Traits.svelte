@@ -10,6 +10,8 @@
   import TraitSnps from '../components/TraitSnps.svelte';
   import PgsList from '../components/PgsList.svelte';
   import BloodGroup from '../components/BloodGroup.svelte';
+  import NotHere from '../components/NotHere.svelte';
+  import { hasPart } from '../lib/parts';
   import Icon from '../components/Icon.svelte';
 
   let { m, def, sex }: { m: Manifest; def: SectionDef; sex?: string } = $props();
@@ -31,23 +33,30 @@
     <p>The pills read as elsewhere: <strong>Evidence</strong> (how well the result predicts the trait in published studies) · <strong>Your call</strong> (how reliably it was measured in your data) · <strong>Overall</strong> (the weaker of the two). Polygenic scores are never graded Strong: even good ones explain only a slice of the variation between people.</p>
   </Explain>
 
+  {#if hasPart('blood', m)}
   <Card title="Blood group" subtitle="ABO and RhD read from your genome: the classic checkable result.">
     <BloodGroup {m} />
   </Card>
+  {/if}
 
-  <Card title="1 · Single-variant traits" subtitle="Variants the GWAS Catalog links to a trait in several studies. Click a row for the study and grades.">
+  {#if hasPart('trait_snps', m)}
+  <Card title="Single-variant traits" subtitle="Variants the GWAS Catalog links to a trait in several studies. Click a row for the study and grades.">
     <TraitSnps {m} />
   </Card>
+  {/if}
 
-  <Card title="2 · Polygenic scores" subtitle="Your percentile for body traits, against the 1000 Genomes reference people most similar to you. Click a score for details.">
+  {#if hasPart('trait_scores', m)}
+  <Card title="Polygenic scores" subtitle="Your percentile for body traits, against the 1000 Genomes reference people most similar to you. Click a score for details.">
     <PgsList {m} section="traits" {sex} />
   </Card>
 
-  <Card title="3 · Browse more scores" subtitle="Every other trait in the PGS Catalog with a score that independent researchers have tested — picked by the same rule, not by hand.">
+  <Card title="Browse more scores" subtitle="Every other trait in the PGS Catalog with a score that independent researchers have tested — picked by the same rule, not by hand.">
     <details><summary class="small">Show the list</summary>
       <PgsList {m} section="" {sex} featured={false} empty="No other independently tested scores in this release." />
     </details>
   </Card>
+  {/if}
+  <NotHere {m} page="traits" />
 </div>
 
 <style>

@@ -11,10 +11,13 @@
   import Explain from '../components/Explain.svelte';
   import Term from '../components/Term.svelte';
   import PgsList from '../components/PgsList.svelte';
+  import NotHere from '../components/NotHere.svelte';
+  import { hasPart } from '../lib/parts';
   import Icon from '../components/Icon.svelte';
 
   let { m, def, sex }: { m: Manifest; def: SectionDef; sex?: string } = $props();
   let brain = $state<Row[]>([]);
+  let loaded = $state(false);
   let showAll = $state(false);
   let open = $state<string | null>(null);
   const learnSlug = $derived(def.learn ? sectionFor(def.learn) : undefined);
@@ -24,6 +27,7 @@
       await useRelease(m);
       if (m.tables.brain_variants) brain = (await query(`SELECT * FROM brain_variants WHERE gene IS NOT NULL
         ORDER BY flagged DESC, sfari_score NULLS LAST, gene`)).rows;
+      loaded = true;
     })();
   });
   // SFARI Gene's own scoring categories.
@@ -49,15 +53,19 @@
     </ul>
   </Explain>
 
-  <Card title="1 · Polygenic scores" subtitle="Your percentile among the 1000 Genomes reference people most similar to you. Click a score for what it predicts and how well.">
+  {#if hasPart('brain_scores', m)}
+  <Card title="Polygenic scores" subtitle="Your percentile among the 1000 Genomes reference people most similar to you. Click a score for what it predicts and how well.">
     <PgsList {m} section="brain" {sex} />
   </Card>
+  {/if}
 
-  <Card title="2 · Rare variants in brain-development genes" subtitle={`Rare, protein-changing variants in genes the SFARI Gene database links to autism and neurodevelopment${m.knowledge?.versions?.sfari ? ` (${m.knowledge.versions.sfari})` : ''}`}>
+  {#if hasPart('brain_variants', m)}
+  <Card title="Rare variants in brain-development genes" subtitle={`Rare, protein-changing variants in genes the SFARI Gene database links to autism and neurodevelopment${m.knowledge?.versions?.sfari ? ` (${m.knowledge.versions.sfari})` : ''}`}>
     <Explain title="What does this mean?" learn="From variant to meaning">
       <p>Everyone carries rare variants in these genes. Only those that prediction tools flag as likely damaging are listed by default, and they are always graded <strong>Limited</strong>: no lab has classified them, and many such variants turn out harmless. Variants already classified by labs appear in <button class="link" onclick={() => go('health')}>Health</button>.</p>
     </Explain>
-    {#if !brain.length}<p class="muted small">No rare protein-changing variants in these genes in this release.</p>
+    {#if !loaded}<p class="muted small">Loading…</p>
+    {:else if !brain.length}<p class="muted small">No rare protein-changing variants in these genes in this release.</p>
     {:else}
       <p class="small"><strong>{flagged.length}</strong> flagged by prediction tools · {brain.length - flagged.length} more rare protein-changing variant{brain.length - flagged.length === 1 ? '' : 's'} that the tools consider unlikely to matter.</p>
       {#if shown.length}
@@ -69,7 +77,7 @@
               <tr onclick={() => (open = open === key(b) ? null : key(b))}>
                 <td><strong>{b.gene}</strong><div class="mono faint">{b.rsid ?? `${b.chrom}:${b.pos}`} · {b.zygosity === 'hom' ? 'both copies' : 'one copy'}</div></td>
                 <td>{consequenceLabel(b.consequence)}{b.aa_change ? ` (${aaShort(b.aa_change)})` : ''}</td>
-                <td>{b.sfari_score ? `${b.sfari_score} — ${SFARI[String(b.sfari_score)] ?? ''}` : '—'}{b.syndromic ? ' · syndromic' : ''}</td>
+                <td>{b.sfari_score ? `${b.sfari_score} — ${SFARI[String(b.sfari_score)] ?? ''}` : 'not scored'}{b.syndromic ? ' · syndromic' : ''}</td>
                 <td title="Highest frequency in any gnomAD population, else 1000 Genomes">{b.gnomad_popmax_af != null && !b.gnomad_filtered ? pct(b.gnomad_popmax_af) : b.af_1kg != null ? pct(b.af_1kg) : 'not seen in reference data'}{#if b.gnomad_filtered}<div class="small gnflag"><Term t="gnomAD flag" label="gnomAD flagged this site" />{b.gnomad_popmax_af != null ? ` (${pct(b.gnomad_popmax_af)}, not used)` : ''}</div>{/if}</td>
                 <td>{#if b.evidence_level}<span class="pill {OVERALL_PILL[b.evidence_level]}">{b.evidence_level}</span>{:else}<span class="faint">not flagged</span>{/if}</td>
               </tr>
@@ -91,6 +99,8 @@
       {#if brain.length > flagged.length}<button class="link small" onclick={() => (showAll = !showAll)}>{showAll ? 'Show flagged only' : 'Show all rare protein-changing variants →'}</button>{/if}
     {/if}
   </Card>
+  {/if}
+  <NotHere {m} page="brain" />
 </div>
 
 <style>

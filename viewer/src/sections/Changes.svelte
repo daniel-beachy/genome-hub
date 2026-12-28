@@ -26,7 +26,7 @@
   };
   const SECTION: Record<string, string> = { health: 'Health', carrier: 'Carrier', pgx: 'Medicines', traits: 'Traits' };
   const cls = (c: string | null) => (c ? CLASS_LABEL[c] ?? c : 'not in ClinVar');
-  const fmt = (f: string, v: any) => (v == null ? '—' : f === 'clinvar_stars' ? `${v}★` : f === 'category' ? cls(v) : f === 'section' ? SECTION[v] ?? v : String(v));
+  const fmt = (f: string, v: any) => (v == null ? 'none' : f === 'clinvar_stars' ? `${v}★` : f === 'category' ? cls(v) : f === 'section' ? SECTION[v] ?? v : String(v));
   const where = (r: any) => r.rsid ?? `${r.chrom}:${r.pos}`;
   const masked = (r: any) => r.sensitive && !revealed;
   let showReworded = $state(false);
@@ -37,7 +37,7 @@
     if (!r.why) return '';
     if (!r.why.length) return 'the analysis itself changed (code or settings), not the knowledge it uses';
     return r.why.map((w: string) => w === 'evidence_model'
-      ? `grading rules v${ch.evidence_model?.[0] ?? '—'} → v${ch.evidence_model?.[1]}`
+      ? `grading rules v${ch.evidence_model?.[0] ?? '?'} → v${ch.evidence_model?.[1]}`
       : `${k?.sources?.[w]?.title ?? w} ${ch.knowledge?.[w]?.[0] ?? 'new'} → ${ch.knowledge?.[w]?.[1] ?? 'removed'}`).join('; ');
   }
   const RES_FIELD: Record<string, string> = {
@@ -45,7 +45,7 @@
     agreement: 'Studies agree?', overall: 'Overall grade', share: 'Share of your DNA', detected: 'Detected',
     haplogroup: 'Haplogroup', status: 'Result',
   };
-  const resFmt = (f: string, v: any) => v == null ? '—' : f === 'percentile' ? `${Math.round(v)}th`
+  const resFmt = (f: string, v: any) => v == null ? 'none' : f === 'percentile' ? `${Math.round(v)}th`
     : f === 'share' ? `${(v * 100).toFixed(1)}%` : f === 'detected' ? (v ? 'yes' : 'no') : String(v).replaceAll('_', ' ');
 
   // Word-level diff (LCS) so a wording update highlights only the words that changed.
@@ -109,7 +109,7 @@
               {#each Object.entries(ch.knowledge as Record<string, [string, string]>) as [src, [a, b]]}
                 <tr><td>{data.k?.sources?.[src]?.title ?? src}</td><td class="mono">{a ?? 'not used'}</td><td class="mono">{b ?? 'removed'}</td></tr>
               {:else}<tr><td colspan="3" class="muted">No knowledge source changed version.</td></tr>{/each}
-              {#if ch.evidence_model}<tr><td>Evidence model (grading rules)</td><td class="mono">v{ch.evidence_model[0] ?? '—'}</td><td class="mono">v{ch.evidence_model[1]}</td></tr>{/if}
+              {#if ch.evidence_model}<tr><td>Evidence model (grading rules)</td><td class="mono">v{ch.evidence_model[0] ?? '?'}</td><td class="mono">v{ch.evidence_model[1]}</td></tr>{/if}
             </tbody>
           </table>
           {#if ch.claims.note}<p class="small faint">{ch.claims.note}</p>{/if}
@@ -210,7 +210,7 @@
           </Card>
         {/if}
       {/if}
-      <p class="small faint">Release created {dateTime(data.mm.created)} · pipeline v{data.mm.pipeline_version} · evidence model v{data.mm.knowledge?.evidence_model ?? '—'}</p>
+      <p class="small faint">Release created {dateTime(data.mm.created)} · pipeline v{data.mm.pipeline_version} · evidence model v{data.mm.knowledge?.evidence_model ?? '?'}</p>
     {/if}
   {/await}
 </div>

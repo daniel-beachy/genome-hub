@@ -1,6 +1,6 @@
 export const nf = new Intl.NumberFormat('en-US');
-export const int = (n: number | null | undefined) => (n == null ? '—' : nf.format(Math.round(n)));
-export const pct = (f: number | null | undefined, digits = 1) => (f == null ? '—' : `${(f * 100).toFixed(digits)}%`);
+export const int = (n: number | null | undefined) => (n == null ? 'not known' : nf.format(Math.round(n)));
+export const pct = (f: number | null | undefined, digits = 1) => (f == null ? 'not known' : `${(f * 100).toFixed(digits)}%`);
 export function bytes(n: number): string {
   const u = ['B', 'KB', 'MB', 'GB', 'TB'];
   let i = 0;

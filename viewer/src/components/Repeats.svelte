@@ -64,7 +64,7 @@
         {:else}
           <tr>
             <td data-label="Gene"><strong>{r.gene}</strong> <span class="faint">{r.motif?.length <= 6 ? r.motif : 'VNTR'}</span><div class="faint"><a href={r.url} target="_blank" rel="noreferrer">{r.disease}</a></div></td>
-            <td data-label="Your repeat">{#if r.status === 'not_readable'}<span class="faint">—</span>{:else}<span class="mono">{r.clinical_estimate ?? r.alleles}</span>{#if r.clinical_estimate && r.clinical_estimate !== r.alleles}<div class="faint">tool count {r.alleles}</div>{/if}<div class="faint">95% range {r.confidence_interval}</div>{/if}</td>
+            <td data-label="Your repeat">{#if r.status === 'not_readable'}<span class="faint">unknown</span>{:else}<span class="mono">{r.clinical_estimate ?? r.alleles}</span>{#if r.clinical_estimate && r.clinical_estimate !== r.alleles}<div class="faint">tool count {r.alleles}</div>{/if}<div class="faint">95% range {r.confidence_interval}</div>{/if}</td>
             <td data-label="Ranges" class="faint">{range(r)}</td>
             <td data-label="Result"><span class="pill {st[1]}">{st[0]}</span>{#if r.vcf_agrees}<div class="faint" title="DeepVariant found no length change here either">✓ VCF agrees</div>{/if}</td>
             <td data-label="Call"><span class="pill {CALL_PILL[r.call_level]}">{r.call_level}</span></td>

@@ -14,6 +14,8 @@
   import CnvScan from '../components/CnvScan.svelte';
   import Explain from '../components/Explain.svelte';
   import Term from '../components/Term.svelte';
+  import NotHere from '../components/NotHere.svelte';
+  import { hasPart } from '../lib/parts';
   import Icon from '../components/Icon.svelte';
 
   let { m, def, sex }: { m: Manifest; def: SectionDef; sex?: string } = $props();
@@ -62,7 +64,7 @@
   </Explain>
 
   {#if hasAcmg}
-    <Card title="1 · Medically actionable genes" subtitle={`ACMG secondary-findings list ${m.knowledge?.versions?.acmg_sf ?? ''}: genes where a pathogenic variant changes medical care`}>
+    <Card title="Medically actionable genes" subtitle={`ACMG secondary-findings list ${m.knowledge?.versions?.acmg_sf ?? ''}: genes where a pathogenic variant changes medical care`}>
       <div class="acmg-head">
         {#if reportable.length === 0}
           <div class="verdict good">✓</div>
@@ -105,49 +107,56 @@
       <p class="legend small faint"><span class="gene demo">GENE</span> nothing found · <span class="gene demo note">GENE</span> listed variant, not reportable · <span class="gene demo flag">GENE</span> reportable · <span class="gene demo low">GENE</span> under 90% readable. Click a gene for details.</p>
       <CnvScan {m} />
       <Explain title="What “no findings” does and doesn’t mean">
-        <p>It means none of your small variants (single-letter changes and short insertions/deletions) in these genes is classified pathogenic in ClinVar in a way that meets the reporting rule, and the deletion/duplication scan above found nothing both its methods agree on. Repeat expansions are checked separately below. It does <em>not</em> rule out: copy-number changes in exons the scan couldn’t judge, rearrangements short reads can’t see (inversions, balanced translocations), variants in the few percent of each gene that couldn’t be read confidently, or variants not yet classified. A family history of one of these conditions matters more than this result — tell your doctor about it either way.</p>
+        <p>It means none of your small variants (single-letter changes and short insertions/deletions) in these genes is classified pathogenic in ClinVar in a way that meets the reporting rule, {#if hasPart('cnv', m)}and the deletion/duplication scan above found nothing both its methods agree on. {:else}and nothing more: missing or doubled stretches of a gene were not looked for in this release. {/if}{#if hasPart('repeats', m)}Repeat expansions are checked separately below.{:else}Repeat expansions were not checked either.{/if} It does <em>not</em> rule out: {#if hasPart('cnv', m)}copy-number changes in exons the scan couldn’t judge,{:else}copy-number changes,{/if} rearrangements short reads can’t see (inversions, balanced translocations), variants in the few percent of each gene that couldn’t be read confidently, or variants not yet classified. A family history of one of these conditions matters more than this result — tell your doctor about it either way.</p>
       </Explain>
     </Card>
   {/if}
 
-  <Card title="2 · Single-gene findings" subtitle="Variants labs have classified as pathogenic or likely pathogenic for a condition">
+  <Card title="Single-gene findings" subtitle="Variants labs have classified as pathogenic or likely pathogenic for a condition">
     <ClaimList {m} section="health" groups={['monogenic', 'compound']} empty="No pathogenic or likely pathogenic variants outside your carrier results." />
     <Explain title="Why “pathogenic” rarely means “you will get it”" learn="Monogenic vs polygenic">
       <p>“Pathogenic” describes the variant, not you. Whether it matters depends on <Term t="Inheritance" label="inheritance" /> (one copy is usually harmless for recessive conditions), <Term t="Penetrance" label="penetrance" /> (many dominant variants affect only a minority of carriers), and the rest of your genome and life. Each card shows which applies.</p>
     </Explain>
   </Card>
 
-  <Card title="3 · Computer predictions" subtitle="Rare variants nobody has classified yet, flagged by prediction tools. Always Limited evidence.">
+  <Card title="Computer predictions" subtitle="Rare variants nobody has classified yet, flagged by prediction tools. Always Limited evidence.">
     <ClaimList {m} section="health" groups={['predicted']} empty="No rare, unclassified variants that the prediction tools agree are damaging in disease genes." />
     <Explain title="How the predictions work, and why they’re capped" learn="How this project grades">
       <p><Term t="AlphaMissense" /> (Google DeepMind) and <Term t="REVEL" /> score how likely a protein change is to be harmful; <Term t="LOEUF" /> says whether a gene tolerates broken copies. A variant only appears here if it is rare (under 0.1% in every population), sits in a known disease gene, and the tools agree (or REVEL alone reaches the ClinGen “strong” threshold). Even then it is a hypothesis: these tools are roughly 90% accurate on known variants, so across millions of variants they still raise false alarms. Recessive-gene predictions appear under Carrier.</p>
     </Explain>
   </Card>
 
-  <Card title="4 · Labs disagree" subtitle="At least one lab says pathogenic, others say uncertain or benign">
+  <Card title="Labs disagree" subtitle="At least one lab says pathogenic, others say uncertain or benign">
     <ClaimList {m} section="health" groups={['uncertain']} empty="No conflicting classifications with a pathogenic vote." />
   </Card>
 
-  <Card title="5 · Risk factors" subtitle="Common variants with small, documented effects on risk">
+  <Card title="Risk factors" subtitle="Common variants with small, documented effects on risk">
     <ClaimList {m} section="health" groups={['risk']} limit={12} empty="No risk-factor variants found." />
     <Explain title="Small effects add up" learn="Risk numbers">
-      <p>Each risk factor shifts risk only a little, and most common diseases depend on thousands of variants plus lifestyle. The <Term t="Polygenic risk score" label="polygenic scores" /> below combine many variants into one percentile — a much better summary than any single entry here.</p>
+      <p>Each risk factor shifts risk only a little, and most common diseases depend on thousands of variants plus lifestyle. <Term t="Polygenic risk score" label="Polygenic scores" />{hasPart('health_scores', m) ? ' below' : ', not in this release,'} combine many variants into one percentile — a much better summary than any single entry here.</p>
     </Explain>
   </Card>
 
-  <Card title="6 · Repeat expansions" subtitle="Short stretches of DNA that repeat (CAG CAG CAG…) and cause disease when they grow past a threshold, such as Huntington’s disease or myotonic dystrophy. A standard VCF can’t size them, so they are re-read from your reads.">
+  {#if hasPart('repeats', m)}
+  <Card title="Repeat expansions" subtitle="Short stretches of DNA that repeat (CAG CAG CAG…) and cause disease when they grow past a threshold, such as Huntington’s disease or myotonic dystrophy. A standard VCF can’t size them, so they are re-read from your reads.">
     <Repeats {m} />
   </Card>
+  {/if}
 
-  <Card title="7 · Immune-system (HLA) types" subtitle="Your HLA genes shape how the immune system recognises threats. A few versions are among the strongest genetic links known for some conditions, in both directions.">
+  {#if hasPart('hla', m)}
+  <Card title="Immune-system (HLA) types" subtitle="Your HLA genes shape how the immune system recognises threats. A few versions are among the strongest genetic links known for some conditions, in both directions.">
     <HlaList {m} />
   </Card>
+  {/if}
 
-  <Card title="8 · Polygenic risk scores" subtitle="Your percentile for common diseases and health measures, against the 1000 Genomes reference people most similar to you. Click a score for details.">
+  {#if hasPart('health_scores', m)}
+  <Card title="Polygenic risk scores" subtitle="Your percentile for common diseases and health measures, against the 1000 Genomes reference people most similar to you. Click a score for details.">
     <PgsList {m} section="health" {sex} empty="Polygenic scores were not computed for this release." />
     <p class="small faint">A percentile is a tendency, not a forecast: lifestyle, family history and chance usually matter as much or more. Brain-related scores are on the <button class="link inline" onclick={() => go('brain')}>Brain &amp; mind</button> page.</p>
   </Card>
+  {/if}
 
+  <NotHere {m} page="health" />
   {#if Object.keys(counts).length}
     <p class="small faint">This release: {Object.entries(counts).map(([g, n]) => `${n} ${g}`).join(' · ')}. Carrier results are on the <button class="link inline" onclick={() => go('carrier')}>Carrier</button> page.</p>
   {/if}

@@ -33,9 +33,9 @@
         {#each rows as r (key(r))}
           <tr class:open={open === key(r)} onclick={() => (open = open === key(r) ? null : key(r))}>
             <td><strong>{r.label}</strong><div class="mono faint">{r.gene ?? ''} · {r.rsid}</div></td>
-            <td><span class="mono">{r.genotype ?? '—'}</span>{#if r.effect_allele}<div class="faint">{copies(r.effect_copies)} of {r.effect_allele}</div>{/if}</td>
+            <td><span class="mono">{r.genotype ?? 'not readable'}</span>{#if r.effect_allele && r.effect_copies != null}<div class="faint">{copies(r.effect_copies)} of {r.effect_allele}</div>{/if}</td>
             <td>{r.effect_text ?? 'The study does not say which allele has the effect, so your genotype cannot be read in either direction.'}</td>
-            <td>{#if r.genotype_share != null}<strong>{pct(r.genotype_share)}</strong> <span class="faint">of people</span>{#if r.genotype_share_eur != null}<div class="faint">{pct(r.genotype_share_eur)} of Europeans</div>{/if}{:else}<span class="faint">—</span>{/if}</td>
+            <td>{#if r.genotype_share != null}<strong>{pct(r.genotype_share)}</strong> <span class="faint">of people</span>{#if r.genotype_share_eur != null}<div class="faint">{pct(r.genotype_share_eur)} of Europeans</div>{/if}{:else}<span class="faint">not known</span>{/if}</td>
             <td><span class="pill {OVERALL_PILL[r.overall]}">{r.overall}</span></td>
           </tr>
           {#if open === key(r)}

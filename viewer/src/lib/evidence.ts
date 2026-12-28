@@ -107,7 +107,7 @@ export const STAR_WORD: Record<number, string> = {
 export const stars = (n: number | null | undefined) => (n == null ? '' : '★'.repeat(n) + '☆'.repeat(4 - n));
 
 export function pct(af: number | null | undefined): string {
-  if (af == null) return '—';
+  if (af == null) return 'not known';
   if (af === 0) return '0%';
   if (af < 0.0001) return '<0.01%';
   if (af < 0.01) return `${(af * 100).toFixed(2)}%`;

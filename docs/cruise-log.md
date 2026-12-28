@@ -22,6 +22,9 @@ Newest last. One line per event: `YYYY-MM-DD HH:MM UTC | lock, done or blocked |
 2026-12-28 16:39 UTC | lock | B2
 2026-12-28 16:39 UTC | done | B2 | Merged. A removed result keeps its old sensitive flag, and a result or finding that stopped being sensitive is masked too, because the page still shows its old value. Tables without the flag work as before. Two new tests, one fails on the old code; 238 pass. Releases already published keep their old list. wip-B2 is merged, only local. Subagents: none
 2026-12-28 16:39 UTC | lock | B4 (B5 next)
+2026-12-28 16:41 UTC | done | B4 | Merged. When every reference population of the main group is itself mixed (Admixed American), the share is graded, no higher than Moderate, and the reason says why. A made-up panel test covers shares, nearest populations and axes; it crashes the old code. Not checked: a real sample of that ancestry. Subagents: none
+2026-12-28 16:41 UTC | done | B5 | Merged. A study gives an absolute risk only to people compared with the ancestry it was done in, for all five groups; mixed and unreported cohorts give none, and the reason names the ancestry. The names were checked against the PGS Catalog's own list. 5 new tests, all fail on the old code; 244 pass, lint clean. Not checked: a scoring run. wip-B4 and wip-B5 are merged, only local. Subagents: none
+2026-12-28 16:41 UTC | lock | B3
 
 ## For the owner
 
@@ -32,3 +35,4 @@ Newest last. One line per event: `YYYY-MM-DD HH:MM UTC | lock, done or blocked |
 - 2026-12-28, G3: with the special-tools results present, Carrier no longer says SMN1 isn't assessed, because the same page shows it further down.
 - 2026-12-28, G4: What changed, Brain & mind and Data quality now count findings Health hides instead of naming them, and Variants keeps back what such a finding is linked to until revealed. The re-count list also holds back leads from the second caller that ClinVar lists as pathogenic. To reverse one, remove `sensitiveVariants` (or `scSecret` in QC.svelte) from that page.
 - 2026-12-28, G4: What changed no longer shows new findings in green and gone ones in red, since neither is good or bad news by itself. To reverse, restore the `pass` and `fail` pills in viewer/src/sections/Changes.svelte.
+- 2026-12-28, B1, B4, B5: the next `wgs run` redoes medicines, ancestry and the last step of the polygenic scores. Some highlights may appear (G6PD, HLA, MT-RNR1, RYR1), and some risks in numbers may turn into "not established" where the study was mixed or in another ancestry. To reverse, revert the merges of B1 and of B4 and B5.

@@ -352,13 +352,30 @@ def _gt_alleles(gt: str | None, alleles: list[str]) -> list[str] | None:
     return [alleles[int(i)] for i in idx]
 
 
-def _other_copies(rows: pd.DataFrame, ref: str, alt: str) -> int:
-    """Copies of a different alternative allele at the same position (a split multi-allelic site such as A/C at a
-    site where the reference is G): those reads count against neither version, so they are kept in the total."""
-    same = rows[(rows.ref == ref) & (rows.alt == alt)]
+def _changes(pos: int, ref: str, alt: str) -> tuple[float, float]:
+    """First and last letter a trimmed variant changes; an insertion sits between two letters."""
+    if len(ref) == len(alt):
+        return pos, pos + len(ref) - 1
+    return (pos + 1, pos + len(ref) - 1) if len(ref) > len(alt) else (pos + 0.5, pos + 0.5)
+
+
+def _overlap(a: tuple[int, str, str], b: tuple[int, str, str]) -> bool:
+    if a[0] == b[0] and len(a[1]) != len(a[2]) and len(b[1]) != len(b[2]):
+        return True                                  # two insertions or deletions at one place
+    (a1, a2), (b1, b2) = _changes(*a), _changes(*b)
+    return a1 <= b2 and b1 <= a2
+
+
+def _other_copies(variants: pd.DataFrame, chrom: str, pos: int, ref: str, alt: str) -> int:
+    """Copies of a different alternative allele in the same letters (a split multi-allelic site such as A/C where the
+    reference is G): those reads count against neither version, so they are kept in the total. The other allele of a
+    split site can also change different letters; its reads then show the reference here, and count as such."""
+    rows = variants[variants.chrom == chrom]
+    same = rows[(rows.pos == pos) & (rows.ref == ref) & (rows.alt == alt)]
     if not len(same) or not bool(same.iloc[0].multiallelic):
         return 0
-    sib = rows[(rows.ref != ref) | (rows.alt != alt)]
+    sib = rows[(rows.site_pos == same.iloc[0].site_pos) & ((rows.pos != pos) | (rows.ref != ref) | (rows.alt != alt))]
+    sib = sib[[_overlap((pos, ref, alt), (int(r.pos), r.ref, r.alt)) for r in sib.itertuples()]]
     return sum(str(g).replace("|", "/").split("/").count("1") for g in sib["gt"] if g and "." not in str(g))
 
 
@@ -376,7 +393,7 @@ def claim_targets(claims: pd.DataFrame, variants: pd.DataFrame, sex: str | None)
             continue
         copies = getattr(r, "copies", None)
         expected = None if copies is None or pd.isna(copies) else int(copies)
-        other = _other_copies(variants[(variants.chrom == chrom) & (variants.pos == pos)], ref, alt)
+        other = _other_copies(variants, chrom, pos, ref, alt)
         ploidy = ploidy_of(chrom, pos, sex)
         if expected is not None and ploidy == 1:
             expected = min(expected, 1)
@@ -550,8 +567,9 @@ def _recount(ctx: Context) -> dict:
     vp = variants.variants_parquet(ctx)
     pos_set = claims.dropna(subset=["chrom", "pos"])[["chrom", "pos"]].drop_duplicates()
     con.register("want", pos_set)
-    vrows = con.sql(f"SELECT v.chrom, v.pos, v.ref, v.alt, v.gt, v.multiallelic FROM '{vp}' v "
-                    "JOIN want w ON v.chrom = w.chrom AND v.pos = w.pos").df()
+    vrows = con.sql(f"""SELECT chrom, pos, ref, alt, gt, multiallelic, site_pos FROM '{vp}'
+        WHERE (chrom, site_pos) IN (SELECT (v.chrom, v.site_pos) FROM '{vp}' v
+                                    JOIN want w ON v.chrom = w.chrom AND v.pos = w.pos)""").df()
     sex = _sex(ctx)
     contigs = reference.cram_contigs(ctx)
     prefix = "chr" if "chr1" in contigs else ""
@@ -614,7 +632,7 @@ def _available(ctx: Context) -> str | None:
 
 
 STAGE = Stage(
-    name="recount", version="2", title="Re-count the reads behind every finding", fn=_recount,
+    name="recount", version="3", title="Re-count the reads behind every finding", fn=_recount,
     inputs=_inputs, outputs=lambda ctx: [out_sites(ctx), out_claims(ctx), out_summary(ctx)],
     available=_available, params=lambda ctx: {"evidence_model": ev.MODEL_VERSION, "settings": SETTINGS},
 )

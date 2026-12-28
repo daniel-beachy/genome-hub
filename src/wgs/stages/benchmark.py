@@ -24,6 +24,7 @@ from pathlib import Path
 import duckdb
 import pandas as pd
 
+from .. import alleles
 from ..knowledge import Store
 from ..pipeline import Context, Stage, run, write_json
 from . import recount as rc
@@ -355,7 +356,10 @@ def population(st: Store, calls: pd.DataFrame, work: Path, log: Path) -> pd.Data
     if kg:
         con = duckdb.connect()
         con.register("k", keys)
-        af = con.execute(f"SELECT k.*, a.af::DOUBLE AS af_1kg FROM k JOIN '{kg}' a USING (chrom, pos, ref, alt)").df()
+        af = con.execute(f"""SELECT k.*, coalesce(a.af, p.af)::DOUBLE AS af_1kg FROM k
+            LEFT JOIN '{kg}' a USING (chrom, pos, ref, alt)
+            LEFT JOIN {alleles.padded_rows(kg)} p USING (chrom, pos, ref, alt)
+            WHERE coalesce(a.af, p.af) IS NOT NULL""").df()
         out = out.merge(af, on=["chrom", "pos", "ref", "alt"], how="left")
     else:
         out["af_1kg"] = None

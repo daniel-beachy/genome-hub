@@ -36,7 +36,7 @@ import duckdb
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from .. import absrisk
+from .. import absrisk, alleles
 from .. import evidence as ev
 from ..knowledge import Store
 from ..pipeline import Context, Stage, run, write_json
@@ -200,9 +200,13 @@ def genotype_sql(sites: str, vp: Path, cp: Path) -> str:
     The same rule as the PharmCAT genotyper, vectorised: an exact PASS call with GQ ≥ MIN_GQ gives a dosage;
     a different allele at the position, a no-call, a filtered or low-quality call, a site inside one of your
     deletions, a different indel within NEAR_PAD bp of an indel site, or an overlapping MNP is missing;
-    otherwise a confident RefCall or a callable position is homozygous reference."""
+    otherwise a confident RefCall or a callable position is homozygous reference. Sites are compared in the trimmed
+    form your variants are stored in (ADR-033) and returned as the panel writes them."""
+    given = f"(SELECT chrom, pos, id, ref, alt, pos AS pos0, ref AS ref0, alt AS alt0 FROM {sites})"
+    sites = "own"
     return f"""
-    WITH v AS (SELECT chrom, pos, ref, alt, filter, replace(gt, '|', '/') AS gt, gq FROM '{vp}'
+    WITH own AS (SELECT * FROM {alleles.trimmed_sql(given)}),
+    v AS (SELECT chrom, pos, ref, alt, filter, replace(gt, '|', '/') AS gt, gq FROM '{vp}'
                WHERE chrom IN ({",".join(repr(c) for c in AUTOSOMES)})),
     atpos AS (SELECT s.chrom, s.pos,
                 count(*) FILTER (WHERE v.gt NOT IN ('0/0', './.') AND v.filter <> 'RefCall') AS n_alt,
@@ -229,7 +233,7 @@ def genotype_sql(sites: str, vp: Path, cp: Path) -> str:
                         WHEN NOT vb.is_indel THEN vb.a <= sb.b AND vb.b >= sb.pos ELSE false END),
     callable AS (SELECT DISTINCT s.id FROM {sites} s JOIN '{cp}' c ON c.chrom = s.chrom
                  AND s.pos > c.start AND s.pos <= c."end" WHERE c.state = 'CALLABLE')
-    SELECT s.chrom, s.pos, s.id, s.ref, s.alt,
+    SELECT s.chrom, s.pos0 AS pos, s.id, s.ref0 AS ref, s.alt0 AS alt,
       CASE
         WHEN e.id IS NOT NULL THEN
           CASE WHEN coalesce(a.n_alt, 0) > 1 OR e.filter NOT IN ('PASS', '.') OR coalesce(e.gq, 0) < {MIN_GQ}

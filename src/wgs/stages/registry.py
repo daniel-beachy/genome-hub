@@ -23,9 +23,9 @@ from . import (
 )
 
 STAGES = [
+    reference.STAGE,   # first: the variant store is left-aligned against it (ADR-033)
     variants.STAGE,
     genotypes.STAGE,
-    reference.STAGE,
     reads.FASTQ,
     reads.ALIGNMENT,
     coverage.STAGE,

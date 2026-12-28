@@ -22,8 +22,8 @@ from pathlib import Path
 
 import duckdb
 
+from .. import alleles, hgvs
 from .. import evidence as ev
-from .. import hgvs
 from .. import inheritance as inh
 from ..interpret import Kb
 from ..knowledge import Store
@@ -200,12 +200,14 @@ def _consequences(ctx: Context, k: dict, log: Path) -> tuple[Path | None, list[s
     tmp.mkdir(parents=True)
     bcf = tmp / "alt.bcf"
     vcf = variants.vcf_with_index(ctx)
-    cmd = f"bcftools view -i 'GT=\"alt\"' -Ou '{vcf}' | bcftools norm -m -any -Ou"
+    # written the same way as the variant store, which these rows are joined to; sorted again because that moves records
+    split = alleles.split_command("-", variants.spelling_fasta(ctx), sort_in=tmp)
+    cmd = f"bcftools view -i 'GT=\"alt\"' -Ou '{vcf}' | {split}"
     have_csq = bool(k["gff"] and fasta)
     if have_csq:
         gff = _gff_for(ctx, k["gff"], naming)
         cmd += f" | bcftools csq -l -f '{fasta}' -g '{gff}' -Ou"
-    run(f"{cmd} | bcftools view -Ob -o '{bcf}' --write-index", shell=True, log=log)
+    run(["bash", "-o", "pipefail", "-c", f"{cmd} | bcftools view -Ob -o '{bcf}' --write-index"], log=log)
     gfields: list[str] = []
     flag = False
     if k["gnomad"]:
@@ -266,7 +268,8 @@ def build(ctx: Context) -> dict:
       FROM s GROUP BY ALL""")
     gsel = _gnomad_select(gfields, flag)
     con.execute(f"""
-      CREATE TEMP TABLE gn AS SELECT m.chrom, r.pos, r.ref, r.alt{', ' + gsel if gsel else ''}
+      CREATE TEMP TABLE gn AS SELECT DISTINCT ON (m.chrom, r.pos, r.ref, r.alt)
+             m.chrom, r.pos, r.ref, r.alt{', ' + gsel if gsel else ''}
       FROM raw r JOIN chrmap m ON m.raw = r.chrom_raw""")
     vp = variants.variants_parquet(ctx)
     gp = genotypes.out_path(ctx)
@@ -291,9 +294,11 @@ def build(ctx: Context) -> dict:
          "NULL::VARCHAR clinvar_condition_ids, NULL::VARCHAR[] clinvar_genes, "
          "NULL::VARCHAR[] clinvar_consequences")
     kg = k["kg"]
-    kg_join = f"LEFT JOIN '{kg}' kg USING (chrom, pos, ref, alt)" if kg else ""
-    kg_cols = ("kg.af AS af_1kg, kg.afr AS af_1kg_afr, kg.amr AS af_1kg_amr, kg.eas AS af_1kg_eas, "
-               "kg.eur AS af_1kg_eur, kg.sas AS af_1kg_sas") if kg else \
+    # 1000 Genomes has the same padded multi-allelic sites: match those rows by their trimmed form as well
+    kg_join = (f"LEFT JOIN '{kg}' kg USING (chrom, pos, ref, alt) "
+               f"LEFT JOIN {alleles.padded_rows(kg)} kgp USING (chrom, pos, ref, alt)") if kg else ""
+    kg_cols = ", ".join(f"coalesce(kg.{c}, kgp.{c}) AS af_1kg{s}" for c, s in
+                        (("af", ""), *((p, f"_{p}") for p in ("afr", "amr", "eas", "eur", "sas")))) if kg else \
         ", ".join(f"NULL::FLOAT {c}" for c in ("af_1kg", "af_1kg_afr", "af_1kg_amr", "af_1kg_eas", "af_1kg_eur",
                                                "af_1kg_sas"))
     pred_join, pred_cols = "", []
@@ -753,7 +758,7 @@ def _statement(cls: str, conditions: str, copies: int, role: str | None, r: dict
 
 
 STAGE = Stage(
-    name="annotate", version="6", title="Annotate with knowledge sources and grade claims", fn=build,
+    name="annotate", version="7", title="Annotate with knowledge sources and grade claims", fn=build,
     inputs=_inputs,
     outputs=lambda ctx: [annotations_path(ctx), claims_path(ctx), summary_path(ctx)],
     available=_available,

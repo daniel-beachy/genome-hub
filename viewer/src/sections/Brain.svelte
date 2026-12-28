@@ -34,7 +34,7 @@
   const SFARI: Record<string, string> = { '1': 'high confidence', '2': 'strong candidate', '3': 'suggestive evidence' };
   const flagged = $derived(brain.filter((b) => b.flagged));
   const shown = $derived(showAll ? brain : flagged);
-  const key = (b: Row) => `${b.chrom}:${b.pos}:${b.alt}`;
+  const key = (b: Row) => `${b.chrom}:${b.pos}:${b.ref}:${b.alt}`;
 </script>
 
 <div class="grid">

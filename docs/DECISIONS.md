@@ -38,7 +38,7 @@ Each entry gives the decision, the alternatives considered, and why. Newest at t
 
 ## ADR-007 Columnar variant store (Parquet + DuckDB)
 
-- **Decision:** the VCF is normalised once (`bcftools norm -m -any`) and written to zstd Parquet, sorted by chromosome and position, in 100k-row groups. All analyses and the viewer query it with DuckDB (native in Python, WASM in the browser).
+- **Decision:** the VCF is normalised once (`bcftools norm -m -any`, with left-alignment since ADR-033) and written to zstd Parquet, sorted by chromosome and position, in 100k-row groups. All analyses and the viewer query it with DuckDB (native in Python, WASM in the browser).
 - **Why:** a single portable file, about 85 MB for 7.3M records, that any OS or architecture can read. Sorted row groups let DuckDB prune by region, so a full-genome aggregate takes under a second. Parquet is an open standard that will still be readable in 10 years.
 - **Detail:** when a multiallelic site is split, the allele not carried (e.g. allele 1 at a `0/2` site) produces a meaningless `0/0` PASS row. These rows are dropped. RefCall and NoCall rows are kept, so "tested and reference" can be told apart from "not called".
 - **Alternatives:** keeping the bgzipped VCF with tabix (needs htslib, and is slow for aggregates); SQLite (row-oriented, about 10× larger, slow for scans); a DuckDB database file (one writer, and its format still changes between versions).
@@ -444,3 +444,18 @@ Each entry gives the decision, the alternatives considered, and why. Newest at t
 - **What the map shows:** only rows other pages already show, grades unchanged (`viewer/src/lib/marks.ts`). Sensitive findings are left off until revealed, position included. Medicine genes appear only when not normal (the ADR-025 rule).
 - **Sources:** chromosome lengths and bands from Ensembl's GRCh37 REST service (no restrictions), identical to UCSC's hg19 `cytoBand` table on 2026-12-28; [Archivo](https://github.com/Omnibus-Type/Archivo) (SIL OFL 1.1) via Fontsource; icon shapes from [Lucide](https://lucide.dev) (ISC).
 - **Alternatives considered:** the body map stays dropped (see the plan): this map places results where they physically are, and most of them are light marks, so it doesn't promote weak results. A real karyotype photograph (it would be someone else's chromosomes). A colour per section (not tried: a filter does the same without a second colour code beside the grades).
+
+## ADR-033 One way of writing a variant, so no disease variant is missed
+
+- **Problem:** where the two copies differ from the reference in different ways, the caller writes one record with a shared REF (`ATT` to `A,AT`, genotype `1/2`). Splitting it with `bcftools norm -m -any` left the second change as `ATT>AT`, while ClinVar, 1000 Genomes, AlphaMissense and REVEL list it as `AT>A`. They are joined on exact position, REF and ALT, so such a change had no ClinVar class, no finding and no frequency. Single-letter changes were hit too (`CA>TA` for `C>T`, stored as a multi-letter change).
+- **Decision:** every allele is stored in its shortest, left-aligned form (`src/wgs/alleles.py`).
+  - *With a verified reference* that has all the VCF's contigs: `bcftools norm -m -any -f`. The reference stage now runs before the variant store for this. *Without one:* the letters REF and ALT share are trimmed, last letters first.
+  - *The variant store and the annotate stage must agree*, since they are joined on the result. The store records which way it was written (`spelling.json`), annotate follows it, and the store is redone when a reference appears. Annotate sorts its records again, because trimming moves positions.
+  - *1000 Genomes* was built with the same split. Its padded rows are matched by their trimmed form when they're read, so the 1.2 GB source needn't be downloaded again.
+  - *What looks variants up by position was checked:* the PharmCAT genotyper already trimmed both sides. Polygenic scores now compare panel sites in trimmed form and return them as the panel writes them. The phased VCF is left-aligned as it is read. The re-count knows the alleles of one split site by where the original record started (`site_pos`), and counts the other allele separately only where it changes the same letters. The second caller and the benchmark already left-align.
+  - `multiallelic` now means the site had several alternative alleles; `bcftools` also marks records it only moved.
+  - A failure anywhere in these pipes stops the stage (`pipefail`); a truncated list would have passed unnoticed.
+- **How common it was:** in the public HG002 demo release, 22,585 of 3.91 million alleles were written with letters to spare, and 21,286 of those had no 1000 Genomes frequency.
+- **Effect on a refresh:** `variants`, `annotate`, `recount` and `phase` run again, and everything that reads them. The polygenic scores are scored again too, because their key includes the variant store; where a score's list of matched variants changes, the reference panel is re-scored, which can take hours.
+- **Tests:** `tests/test_alleles.py`, each with and without a reference: every change at a two-allele site finds its ClinVar record, claim and frequency; ordinary sites are unchanged; a moved record isn't called multi-allelic; SQL and awk trimming agree; scores match a padded panel site.
+- **Not covered:** GWAS trait variants look up 1000 Genomes by a one-letter REF, so a trait variant at a padded site would still lack a frequency. None of the featured ones was checked against the full table here.

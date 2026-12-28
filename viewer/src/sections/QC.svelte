@@ -390,7 +390,7 @@
             <div class="tablewrap"><table class="small rc-table rc-stack">
               <thead><tr><th>Gene / position</th><th>Change</th><th class="num">Reads: usual / variant</th><th>Your variant file</th><th>Seen in other people</th><th>Notes</th></tr></thead>
               <tbody>
-                {#each scShown as r (`${r.chrom}:${r.pos}:${r.alt}`)}
+                {#each scShown as r (`${r.chrom}:${r.pos}:${r.ref}:${r.alt}`)}
                   <tr>
                     <td>{#if r.gene}<strong>{r.gene}</strong>{/if}<div class="mono faint">{r.chrom}:{r.pos}</div></td>
                     <td class="mono" data-label="Change">{shortAllele(r.ref)}→{shortAllele(r.alt)}</td>
@@ -410,7 +410,7 @@
               <div class="tablewrap"><table class="small rc-table">
                 <thead><tr><th>Gene / position</th><th>Change</th><th class="num">Reads</th><th>Re-count</th><th>Seen in other people</th></tr></thead>
                 <tbody>
-                  {#each scOther as r (`${r.chrom}:${r.pos}:${r.alt}`)}
+                  {#each scOther as r (`${r.chrom}:${r.pos}:${r.ref}:${r.alt}`)}
                     <tr><td>{#if r.gene}<strong>{r.gene}</strong>{/if} <span class="mono faint">{r.chrom}:{r.pos}</span></td><td class="mono">{shortAllele(r.ref)}→{shortAllele(r.alt)}</td>
                       <td class="num">{r.ref_reads} / {r.alt_reads}</td><td>{SC_VERDICT[r.verdict]?.word ?? r.verdict}</td><td>{seenText(r)}</td></tr>
                   {/each}

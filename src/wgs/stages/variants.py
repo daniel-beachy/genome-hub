@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import duckdb
 
-from ..pipeline import CANONICAL, Context, Stage, run
+from .. import alleles
+from ..pipeline import CANONICAL, Context, Stage, run, write_json
 
 QUERY_FMT = r"%CHROM\t%POS\t%ID\t%REF\t%ALT\t%QUAL\t%FILTER\t%INFO/OLD\t[%GT\t%GQ\t%DP\t%AD\t%VAF]\n"
 SAMPLE_TAGS = ("GT", "GQ", "DP", "AD", "VAF")
@@ -35,6 +37,36 @@ def variants_parquet(ctx: Context) -> Path:
 def vcf_index(ctx: Context) -> Path:
     """Index stored in the workspace so input folders stay read-only."""
     return out_dir(ctx) / "input.vcf.gz.tbi"
+
+
+def ensure_index(ctx: Context) -> None:
+    vcf = vcf_file(ctx)
+    if not Path(str(vcf) + ".tbi").exists():
+        run(["bcftools", "index", "-f", "-t", "--threads", "2", "-o", str(vcf_index(ctx)), str(vcf)],
+            log=ctx.logs / "variants.log")
+
+
+def usable_fasta(ctx: Context) -> Path | None:
+    """The verified reference, if it has every contig the VCF has records on: `bcftools norm` stops without."""
+    from . import reference
+
+    fasta = reference.reference_fasta(ctx)
+    if not fasta:
+        return None
+    ensure_index(ctx)
+    return fasta if reference.covers(reference.fai_contigs(fasta), reference.vcf_contigs(ctx)) else None
+
+
+def _spelling_file(ctx: Context) -> Path:
+    return out_dir(ctx) / "spelling.json"
+
+
+def spelling_fasta(ctx: Context) -> Path | None:
+    """The reference the variant store was left-aligned against, or None when its alleles were only trimmed. The
+    annotate stage joins to the store on position, REF and ALT, so it must write alleles the same way."""
+    p = _spelling_file(ctx)
+    fasta = json.loads(p.read_text()).get("reference") if p.exists() else None
+    return Path(fasta) if fasta else None
 
 
 def vcf_with_index(ctx: Context) -> str:
@@ -67,11 +99,11 @@ def _sql_num(col: str, typ: str) -> str:
 def build(ctx: Context) -> dict:
     vcf = vcf_file(ctx)
     log = ctx.logs / "variants.log"
-    if not Path(str(vcf) + ".tbi").exists():
-        run(["bcftools", "index", "-f", "-t", "--threads", "2", "-o", str(vcf_index(ctx)), str(vcf)], log=log)
+    ensure_index(ctx)
     tsv = ctx.scratch / "variants.tsv"
-    run(f"bcftools norm -m -any --old-rec-tag OLD --threads 2 -Ou '{vcf}' | "
-        f"bcftools query -f '{query_format(_format_tags(vcf))}' > '{tsv}'", shell=True, log=log)
+    fasta = usable_fasta(ctx)
+    run(["bash", "-o", "pipefail", "-c", f"{alleles.split_command(str(vcf), fasta, old_tag='OLD')} | "
+         f"bcftools query -f '{query_format(_format_tags(vcf))}' > '{tsv}'"], log=log)
 
     chrom_order = "CASE c " + " ".join(f"WHEN '{c}' THEN {i}" for i, c in enumerate(CANONICAL)) + " ELSE 99 END"
     out = variants_parquet(ctx)
@@ -86,7 +118,10 @@ def build(ctx: Context) -> dict:
         COPY (
           WITH t AS (
             SELECT *, regexp_replace(regexp_replace(chrom_raw, '^chr', ''), '^M$', 'MT') AS c,
-                   string_split(ad, ',') AS ads FROM raw)
+                   string_split(ad, ',') AS ads,
+                   -- OLD is the record as it was, `chrom|pos|ref|alts|n`: set for a split site, and also for a
+                   -- record that was only left-aligned, which isn't a multi-allelic site
+                   CASE WHEN old LIKE '%|%|%|%' THEN string_split(old, '|') END AS was FROM raw)
           SELECT
             c AS chrom, ({chrom_order})::UTINYINT AS chrom_order, pos::INTEGER AS pos,
             NULLIF(vid, '.') AS vcf_id, ref, alt,
@@ -104,10 +139,12 @@ def build(ctx: Context) -> dict:
             {_sql_num('gq', 'SMALLINT')} AS gq, {_sql_num('dp', 'SMALLINT')} AS dp,
             TRY_CAST(ads[1] AS SMALLINT) AS ad_ref, TRY_CAST(ads[2] AS SMALLINT) AS ad_alt,
             {_sql_num('vaf', 'FLOAT')} AS vaf,
-            old IS NOT NULL AND old <> '.' AS multiallelic
+            coalesce(contains(was[4], ','), false) AS multiallelic,
+            -- where the original record starts: the alleles of one split site share it
+            coalesce(TRY_CAST(was[2] AS INTEGER), pos::INTEGER) AS site_pos
           FROM t
           -- Splitting e.g. a 0/2 site yields a meaningless 0/0 row for allele 1; drop those.
-          WHERE NOT (old IS NOT NULL AND old <> '.' AND gt IN ('0/0', '0|0') AND filter = 'PASS')
+          WHERE NOT (coalesce(contains(was[4], ','), false) AND gt IN ('0/0', '0|0') AND filter = 'PASS')
           ORDER BY chrom_order, chrom, pos, ref, alt
         ) TO '{tmp}' (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE 100000);
     """)
@@ -119,13 +156,15 @@ def build(ctx: Context) -> dict:
                count(*) FILTER (WHERE filter='NoCall') AS nocall
         FROM '{out}'""").fetchone()
     tsv.unlink(missing_ok=True)
+    write_json(_spelling_file(ctx), {"reference": str(fasta) if fasta else None})
     return {"records": stats[0], "pass": stats[1], "refcall": stats[2], "nocall": stats[3],
-            "parquet_bytes": out.stat().st_size}
+            "left_aligned": fasta is not None, "parquet_bytes": out.stat().st_size}
 
 
 STAGE = Stage(
-    name="variants", version="2", title="Variant store (VCF → Parquet)", fn=build,
+    name="variants", version="3", title="Variant store (VCF → Parquet)", fn=build,
     inputs=lambda ctx: [vcf_file(ctx)],
-    outputs=lambda ctx: [variants_parquet(ctx)],
+    outputs=lambda ctx: [variants_parquet(ctx), _spelling_file(ctx)],
     available=lambda ctx: None if vcf_file(ctx) else "no VCF found",
+    params=lambda ctx: {"left_aligned": usable_fasta(ctx) is not None},
 )

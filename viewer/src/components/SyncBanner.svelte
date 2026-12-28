@@ -8,6 +8,7 @@
   async function poll() {
     try {
       const r = await fetch('./api/sync', { cache: 'no-store' });
+      if (r.status === 404) return; // a web host, not the launcher: nothing to ask again
       st = r.ok ? await r.json() : null;
     } catch { st = null; }
     setTimeout(poll, st?.running ? 3000 : 15000);

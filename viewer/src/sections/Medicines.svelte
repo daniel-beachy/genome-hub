@@ -221,7 +221,7 @@
           <div class="gene" id={`gene-${g.gene}`} class:open class:untyped={g.call_level === 'Not callable'}>
             <button class="ghd" aria-expanded={open} onclick={() => (openGene = open ? null : g.gene)}>
               <span class="gsym">{g.gene}</span>
-              <span class="ph">{g.phenotype} <span class="mono dip2" title={g.diplotype}>{shortDip(g.diplotype) || 'not typed'}</span></span>
+              <span class="ph">{g.phenotype} <span class="mono dip2" title={g.diplotype}>{shortDip(g.diplotype)?.replaceAll('/', '/\u200b') || 'not typed'}</span></span>
               <span class="pill {OVERALL_PILL[g.overall]}" title="Overall confidence: the weaker of evidence and call">{g.overall}</span>
             </button>
             {#if open}
@@ -392,7 +392,7 @@
   h4 { margin: 0 0 2px; font-size: 1.05rem; }
   h4 > :global(svg), .fold > :global(svg) { color: var(--accent); margin-right: 3px; }
   h4 .faint { font-weight: 400; }
-  .fold { background: none; border: 0; padding: 0; font: inherit; font-stretch: inherit; }
+  .fold { text-align: left; background: none; border: 0; padding: 0; font: inherit; font-stretch: inherit; }
   .fold:hover { color: var(--accent); }
   .chev { display: inline-block; color: var(--faint); transition: transform 0.12s; }
   .fold[aria-expanded='true'] .chev { transform: rotate(90deg); }
@@ -413,6 +413,7 @@
   .reasons { margin: 6px 0; padding-left: 18px; color: var(--muted); }
   .note { padding: 6px 10px; border-left: 3px solid var(--accent); }
   .dhd { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; width: 100%; background: none; border: 0; border-radius: 0; padding: 9px 2px; text-align: left; }
+  .dhd .pill:last-child { margin-left: auto; }
   .dname { font-weight: 600; text-transform: capitalize; }
   .src { padding: 8px 0; }
   .src + .src { border-top: 1px solid var(--border); }

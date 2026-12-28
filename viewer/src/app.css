@@ -22,6 +22,7 @@ a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 h1, h2, h3, h4 { line-height: 1.2; margin: 0 0 0.5em; font-weight: 640; font-stretch: 112%; text-wrap: balance; }
 h1 { font-size: 1.9rem; font-stretch: 118%; letter-spacing: -0.012em; }
+@media (max-width: 480px) { h1 { font-size: 1.62rem; } }
 h2 { font-size: 1.35rem; }
 h3 { font-size: 1.08rem; }
 p { margin: 0 0 0.8em; }

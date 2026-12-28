@@ -68,7 +68,8 @@ def _of_interest(ctx: Context) -> pd.DataFrame:
     claims = con.execute(f"""SELECT DISTINCT gene, chrom, pos, ref, alt, claim_id AS ref_key, 'claims' AS ref_table,
           coalesce(aa_change, rsid, chrom || ':' || pos) AS label, section
         FROM '{annotate.claims_path(ctx)}'
-        WHERE "group" IN {GROUPS} AND copies = 1 AND gene IS NOT NULL AND pos IS NOT NULL""").df()
+        WHERE "group" IN {GROUPS} AND copies = 1
+          AND coalesce(zygosity, 'het') = 'het' AND gene IS NOT NULL AND pos IS NOT NULL""").df()
     pos = pgx.out_paths(ctx)["positions"]
     meds = con.execute(f"""SELECT gene, chrom37 AS chrom, pos37 AS pos, ref, alts[1] AS alt, gene AS ref_key,
           'pgx_genes' AS ref_table, coalesce(rsid, chrom37 || ':' || pos37) AS label, 'pgx' AS section

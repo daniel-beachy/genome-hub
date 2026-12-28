@@ -180,7 +180,7 @@
             <div>
               <h4>Average depth per chromosome</h4>
               <Bars data={[...Array.from({ length: 22 }, (_, i) => String(i + 1)), 'X', 'Y'].filter((c) => cov.per_chrom[c]).map((c) => [c, cov.per_chrom[c]] as [string, any]).map(([c, s]: [string, any]) => ({ label: chromLabel(c), value: s.mean, color: c === 'X' || c === 'Y' ? 'var(--accent-2)' : 'var(--accent)' }))} fmt={(x) => `${x.toFixed(0)}×`} height={170} />
-              <p class="small faint">X and Y (pink) sit at about half depth because you have one copy of each instead of two.</p>
+              <p class="small faint">{#if sex.call?.startsWith('XY')}X and Y (pink) sit at about half depth because you have one copy of each instead of two.{:else if sex.call?.startsWith('XX')}X (pink) sits level with the others because you have two copies of it, and Y near zero because you have none.{:else}X and Y (pink) sit at about half depth in someone with one of each; with two X, X is level with the others and Y near zero.{/if}</p>
             </div>
           </div>
           <h4 class="gap">Depth along every chromosome</h4>

@@ -26,6 +26,23 @@ export const DIFFICULT: Record<string, string> = {
 export const difficultText = (reasons: string[] | null | undefined) =>
   (reasons ?? []).filter((r) => DIFFICULT[r] && !(r === 'other' && reasons!.includes('mhc'))).map((r) => DIFFICULT[r]).join('; ');
 
+// The ends of X and Y are shared, so everyone has two copies there (GRCh37; the same as evidence.PAR in the pipeline).
+const PAR: Record<string, [number, number][]> = { X: [[60001, 2699520], [154931044, 155260560]], Y: [[10001, 2649520], [59034050, 59363566]] };
+/** How many copies carry the variant: one or both of two, the only one there is, every one (genetic sex unknown), or
+ *  all or part of the mitochondrial DNA. Many callers write 1/1 for a single X, so the genotype alone can't say. */
+export type CopyState = 'one' | 'both' | 'only' | 'every' | 'mt' | 'mt_part';
+export function copyState(r: Row, sex?: string | null): CopyState {
+  const { chrom, zygosity: z } = r;
+  if (chrom === 'MT') return z === 'het' ? 'mt_part' : 'mt';
+  if (!PAR[chrom] || PAR[chrom].some(([a, b]) => r.pos >= a && r.pos <= b)) return z === 'hom' ? 'both' : 'one';
+  if (z === 'hemi' || chrom === 'Y' || sex?.startsWith('XY')) return z === 'het' ? 'one' : 'only';
+  if (z === 'hom') return sex?.startsWith('XX') ? 'both' : 'every';
+  return 'one';
+}
+export const COPIES_WORD: Record<CopyState, string> = {
+  one: 'one copy', both: 'both copies', only: 'your only copy', every: 'every copy you have', mt: 'mitochondrial DNA', mt_part: 'part of the mitochondrial DNA',
+};
+
 export const IMPACT_PILL: Record<string, string> = { HIGH: 'fail', MODERATE: 'partial', LOW: '', MODIFIER: 'soon' };
 
 export const IMPACT_WORD: Record<string, string> = {

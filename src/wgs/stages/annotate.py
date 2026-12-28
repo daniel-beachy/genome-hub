@@ -28,7 +28,7 @@ from .. import inheritance as inh
 from ..interpret import Kb
 from ..knowledge import Store
 from ..pipeline import CANONICAL, Context, Stage, run, write_json
-from . import genotypes, reference, variants
+from . import genotypes, qc, reference, variants
 
 CSQ_RANK = {
     # HIGH
@@ -102,7 +102,12 @@ def _knowledge(ctx: Context) -> dict[str, Path | None]:
 def _inputs(ctx: Context) -> list[Path]:
     k = _knowledge(ctx)
     return [variants.variants_parquet(ctx)] + [p for p in k.values() if p] + \
-        ([genotypes.out_path(ctx)] if genotypes.out_path(ctx).exists() else [])
+        [p for p in (genotypes.out_path(ctx), qc.out_path(ctx)) if p.exists()]   # qc: the genetic sex
+
+
+def _sex(ctx: Context) -> str | None:
+    p = qc.out_path(ctx)
+    return (json.loads(p.read_text()).get("inferred_sex") or {}).get("call") if p.exists() else None
 
 
 def _available(ctx: Context) -> str | None:
@@ -378,6 +383,7 @@ def _claims(ctx: Context, con, k: dict) -> int:
         con.execute(f"COPY (SELECT NULL::VARCHAR claim_id WHERE false) TO '{out}' (FORMAT parquet)")
         return 0
     kb = Kb(k)
+    sex = _sex(ctx)
     classes = ", ".join(f"'{c}'" for c in CLAIM_CLASSES)
     ann = annotations_path(ctx)
     ann_rows = f"(SELECT * REPLACE (coalesce(gnomad_filtered, false) AS gnomad_filtered) FROM '{ann}')"
@@ -400,7 +406,8 @@ def _claims(ctx: Context, con, k: dict) -> int:
         r = {key: (None if _isnan(val) else val) for key, val in r.items()}
         gene = r["gene"] or next((g for col in ("genes", "clinvar_genes") if r.get(col) is not None
                                   for g in r[col]), None)
-        copies = 2 if r["zygosity"] == "hom" else 1
+        state = ev.copy_state(r["chrom"], r["pos"], r["zygosity"], sex)
+        copies = 2 if state in ("both", "every") else 1
         popmax = r.get("gnomad_popmax_af")
         flagged = bool(r.get("gnomad_filtered"))   # shown, but never graded (ADR-023 addendum)
         if predicted:
@@ -429,8 +436,8 @@ def _claims(ctx: Context, con, k: dict) -> int:
         c_level, c_reasons = ev.call_confidence(filter=r["filter"], gq=r["gq"], dp=r["dp"], vaf=r["vaf"],
                                                 zygosity=r["zygosity"], provider=_provider_agrees(r),
                                                 truth=ctx.cfg.truth.get("label") if ctx.cfg.truth else None)
-        role, role_reason = ev.role(modes, r["zygosity"], r["chrom"])
-        condition_roles = [{"name": c.name, "role": ev.role(set(c.modes), r["zygosity"], r["chrom"])[0]}
+        role, role_reason = ev.role(modes, r["zygosity"], r["chrom"], r["pos"], sex)
+        condition_roles = [{"name": c.name, "role": ev.role(set(c.modes), r["zygosity"], r["chrom"], r["pos"], sex)[0]}
                            for c in conds if c.modes]
         disease_like = cls in ("pathogenic", "likely_pathogenic", "conflicting", "predicted")
         common = ev.too_common(popmax_af=popmax, kg_af=r["af_1kg"], stars=r.get("clinvar_stars"),
@@ -464,7 +471,7 @@ def _claims(ctx: Context, con, k: dict) -> int:
         act = kb.actionability.get(gene)
         cond_text = "; ".join(c.name for c in conds) or "an unspecified condition"
         major = _alt_is_major(r)
-        statement = _statement(cls, cond_text, copies, role, r, gene)
+        statement = _statement(cls, cond_text, state, role, r, gene)
         by_role = {x: [c["name"] for c in condition_roles if c["role"] == x] for x in ("carrier", "possible")}
         if role == "possible" and by_role["carrier"] and by_role["possible"]:
             statement = statement.split(" One copy can matter")[0] + (
@@ -473,7 +480,7 @@ def _claims(ctx: Context, con, k: dict) -> int:
                 f"{_names(by_role['possible'])} (dominant) one copy can matter, though many people never develop "
                 "it.")
         if major:
-            statement += _major_note(major, copies, r.get("clinvar_consequences"))
+            statement += _major_note(major, state, r.get("clinvar_consequences"))
         if disease_like and basis != "unknown":
             e_reasons = e_reasons + [f"Inheritance: {inh.describe(modes)} (from the "
                                      f"{'named condition' if basis == 'condition' else 'gene'}). {role_reason}"]
@@ -513,7 +520,7 @@ def _claims(ctx: Context, con, k: dict) -> int:
             "category_label": SIG_LABEL[cls],
             "subject": gene or r["rsid"] or f"{r['chrom']}:{r['pos']}", "gene": gene, "rsid": r["rsid"],
             "chrom": r["chrom"], "pos": int(r["pos"]), "ref": r["ref"], "alt": r["alt"],
-            "genotype": _genotype(r), "copies": copies, "zygosity": r["zygosity"],
+            "genotype": _genotype(r, state), "copies": copies, "zygosity": r["zygosity"],
             "consequence": r["consequence"], "impact": r["impact"], "aa_change": r["aa_change"],
             "transcript": r.get("transcript"), "transcript_basis": r.get("transcript_basis"),
             "refseq": r.get("refseq"),
@@ -662,7 +669,9 @@ def _isnan(v) -> bool:
     return isinstance(v, float) and v != v
 
 
-def _genotype(r: dict) -> str:
+def _genotype(r: dict, state: str) -> str:
+    if state in ("only", "mt"):   # one letter, also where the caller wrote it twice (1/1)
+        return _short(r["alt"])
     a, b = (r["ref"], r["alt"]) if r["zygosity"] == "het" else (r["alt"], r["alt"])
     if r["zygosity"] == "hemi":
         return r["alt"]
@@ -687,12 +696,14 @@ def _alt_is_major(r: dict) -> tuple[float, str] | None:
     return None
 
 
-def _major_note(major: tuple[float, str], copies: int, clinvar_consequences=None) -> str:
+def _major_note(major: tuple[float, str], state: str, clinvar_consequences=None) -> str:
     """Only facts with a source: the population frequency, and what ClinVar itself says about the allele."""
     af, label = major
     s = (f" Note: the allele ClinVar describes here is the majority allele, on about {af:.0%} of chromosomes "
          f"({label}); the reference genome happens to carry the less common one.")
-    if copies == 2:
+    if state in ("only", "every", "mt"):
+        s += " Carrying it is the most common situation."
+    if state == "both":
         s += " Two copies means your genotype here is the most common one."
     if clinvar_consequences is not None and "no_sequence_alteration" in list(clinvar_consequences):
         s += (" ClinVar marks this entry as \"no sequence alteration\": the allele it describes is the gene's "
@@ -724,17 +735,20 @@ def ensembl_url(r: dict) -> str:
     return f"https://grch37.ensembl.org/Homo_sapiens/Location/View?r={r['chrom']}:{r['pos']}-{r['pos']}"
 
 
-def _statement(cls: str, conditions: str, copies: int, role: str | None, r: dict, gene: str | None) -> str:
-    copy_txt = "two copies (both chromosomes)" if copies == 2 else "one copy"
-    if r["zygosity"] == "hemi":
-        copy_txt = "one copy (on your single X chromosome)"
+def _statement(cls: str, conditions: str, state: str, role: str | None, r: dict, gene: str | None) -> str:
+    copy_txt = {"both": "two copies (both chromosomes)", "one": "one copy",
+                "only": f"one copy (on your single {r['chrom']} chromosome)",
+                "every": f"it on every {r['chrom']} chromosome you have", "mt": "it in your mitochondrial DNA",
+                "mt_part": "it in part of your mitochondrial DNA"}[state]
     tail = {
         "carrier": " This condition is recessive, so one copy usually means you are a healthy carrier, not affected.",
         "affected": " With this inheritance pattern, your genotype is the one associated with the condition.",
         "possible": " One copy can matter for dominant conditions, though many people who carry such variants never "
                     "develop the condition (incomplete penetrance).",
         "unknown": " Whether one copy matters depends on how the condition is inherited and its penetrance.",
-    }.get(role or "", "") if copies == 1 or role == "affected" else ""
+    }.get(role or "", "") if state in ("one", "only") or role == "affected" else ""
+    if state in ("mt", "mt_part") and role == "unknown":
+        tail = " What it means depends on how much of your mitochondrial DNA carries it."
     if cls in ("pathogenic", "likely_pathogenic"):
         label = "pathogenic" if cls == "pathogenic" else "likely pathogenic"
         return f"ClinVar lists this variant as {label} for {conditions}. You carry {copy_txt}.{tail}"
@@ -758,7 +772,7 @@ def _statement(cls: str, conditions: str, copies: int, role: str | None, r: dict
 
 
 STAGE = Stage(
-    name="annotate", version="7", title="Annotate with knowledge sources and grade claims", fn=build,
+    name="annotate", version="8", title="Annotate with knowledge sources and grade claims", fn=build,
     inputs=_inputs,
     outputs=lambda ctx: [annotations_path(ctx), claims_path(ctx), summary_path(ctx)],
     available=_available,

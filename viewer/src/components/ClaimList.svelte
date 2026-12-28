@@ -1,10 +1,10 @@
 <script lang="ts">
   // Graded claims for one dashboard section, each showing what is claimed, how strong the evidence is,
   // how confident your genotype call is, and the sources behind it. Sensitive findings stay hidden until revealed.
-  import type { Manifest } from '../lib/data';
+  import { loadDoc, type Manifest } from '../lib/data';
   import { query, useRelease, sqlString, type Row } from '../lib/db';
   import { go } from '../lib/router.svelte';
-  import { OVERALL_PILL, CALL_PILL, RECOUNT, CLASS_PILL, CLASS_LABEL, stars, STAR_WORD, pct, parseSources, consequenceLabel, aaShort, ROLE, INH } from '../lib/evidence';
+  import { COPIES_WORD, copyState, OVERALL_PILL, CALL_PILL, RECOUNT, CLASS_PILL, CLASS_LABEL, stars, STAR_WORD, pct, parseSources, consequenceLabel, aaShort, ROLE, INH } from '../lib/evidence';
   import Term from './Term.svelte';
   import AskAI from './AskAI.svelte';
   import Icon from './Icon.svelte';
@@ -52,7 +52,9 @@
   let allLabs = $state(false);
   let showAll = $state(false);
   const visible = $derived(limit && !showAll ? open_.slice(0, limit) : open_);
-  const copiesWord = (r: Row) => (r.zygosity === 'hom' ? (r.chrom === 'X' || r.chrom === 'Y' || r.chrom === 'MT' ? 'your only copy' : 'both copies') : 'one copy');
+  let sex = $state<string | null>(null);
+  $effect(() => { loadDoc<any>(m, 'qc').then((q) => (sex = q?.inferred_sex?.call ?? null)).catch(() => {}); });
+  const copiesWord = (r: Row) => COPIES_WORD[copyState(r, sex)];
 </script>
 
 {#if !loaded}

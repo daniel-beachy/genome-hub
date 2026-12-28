@@ -104,10 +104,10 @@ def test_majority_allele_note():
     assert _alt_is_major({"af_1kg": 0.26, "gnomad_popmax_af": 0.6}) is None
     assert _alt_is_major({"af_1kg": None, "gnomad_popmax_af": 0.7})[1].startswith("gnomAD")
     assert _alt_is_major({"af_1kg": None, "gnomad_popmax_af": None}) is None
-    note = _major_note((0.99, "x"), 2, ["no_sequence_alteration"])
+    note = _major_note((0.99, "x"), "both", ["no_sequence_alteration"])
     # Only sourced facts: never infer which allele "the effect" belongs to (it contradicted risk-factor claims)
     assert "do not carry" not in note and "most common one" in note and "no sequence alteration" in note
-    assert "most common" not in _major_note((0.6, "x"), 1)
+    assert "most common" not in _major_note((0.6, "x"), "one")
 
 
 def test_ba1_withholds_rare_disease_roles():

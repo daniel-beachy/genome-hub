@@ -394,7 +394,7 @@ def claim_targets(claims: pd.DataFrame, variants: pd.DataFrame, sex: str | None)
         copies = getattr(r, "copies", None)
         expected = None if copies is None or pd.isna(copies) else int(copies)
         other = _other_copies(variants, chrom, pos, ref, alt)
-        ploidy = ploidy_of(chrom, pos, sex)
+        ploidy = 1 if getattr(r, "zygosity", None) == "hemi" else ploidy_of(chrom, pos, sex)
         if expected is not None and ploidy == 1:
             expected = min(expected, 1)
         out[key] = Target(key, chrom, pos, ref, alt, expected, ploidy, other, "claim", r.gene, r.rsid)

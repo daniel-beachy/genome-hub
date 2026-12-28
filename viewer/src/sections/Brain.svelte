@@ -5,7 +5,7 @@
   import type { SectionDef } from '../lib/sections';
   import { query, useRelease, type Row } from '../lib/db';
   import { go } from '../lib/router.svelte';
-  import { OVERALL_PILL, consequenceLabel, aaShort, pct, parseSources } from '../lib/evidence';
+  import { OVERALL_PILL, COPIES_WORD, copyState, consequenceLabel, aaShort, pct, parseSources } from '../lib/evidence';
   import { isHidden, revealOne, sensitiveVariants, variantKey } from '../lib/reveal.svelte';
   import Icon from '../components/Icon.svelte';
   import Locus from '../components/Locus.svelte';
@@ -91,7 +91,7 @@
           <tbody>
             {#each shown as b (key(b))}
               <tr class="r" class:open={open === key(b)} onclick={() => toggle(b)}>
-                <td><button class="opener" aria-expanded={open === key(b)} onclick={(e) => { e.stopPropagation(); toggle(b); }}><Icon name="right" size="0.95em" /><strong>{b.gene}</strong></button><div class="mono faint under">{b.rsid ?? `${b.chrom}:${b.pos}`} · {b.zygosity === 'hom' ? 'both copies' : 'one copy'}</div></td>
+                <td><button class="opener" aria-expanded={open === key(b)} onclick={(e) => { e.stopPropagation(); toggle(b); }}><Icon name="right" size="0.95em" /><strong>{b.gene}</strong></button><div class="mono faint under">{b.rsid ?? `${b.chrom}:${b.pos}`} · {COPIES_WORD[copyState(b, sex)]}</div></td>
                 <td>{consequenceLabel(b.consequence)}{b.aa_change ? ` (${aaShort(b.aa_change)})` : ''}</td>
                 <td data-label="SFARI gene score">{b.sfari_score ? `${b.sfari_score} — ${SFARI[String(b.sfari_score)] ?? ''}` : 'not scored'}{b.syndromic ? ' · syndromic' : ''}</td>
                 <td data-label="How rare" title="Highest frequency in any gnomAD population, else 1000 Genomes">{b.gnomad_popmax_af != null && !b.gnomad_filtered ? pct(b.gnomad_popmax_af) : b.af_1kg != null ? pct(b.af_1kg) : 'not seen in reference data'}{#if b.gnomad_filtered}<div class="small gnflag"><Term t="gnomAD flag" label="gnomAD flagged this site" />{b.gnomad_popmax_af != null ? ` (${pct(b.gnomad_popmax_af)}, not used)` : ''}</div>{/if}</td>

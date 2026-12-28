@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import json
+import re
+from pathlib import Path
 
 import duckdb
 import pandas as pd
 
 from wgs import highlights
 from wgs.checks import run as run_checks
+from wgs.stages.pgx import GENOTYPE_ONLY, _pheno_class
 
 
 def _src(i):
@@ -80,6 +83,23 @@ def test_rules_pick_notable_rows_and_keep_their_grades(tmp_path):
     assert df[df.kind == "pgs"].iloc[0].notable_because == "In the top 5%: the 97th percentile (median across studies)"
     assert pgx.title == "TPMT"
     assert df.set_index("ref_key").sensitive.to_dict()["mono"]
+
+
+def test_every_medicine_gene_that_is_not_normal_is_a_highlight(tmp_path):
+    notable = ["Poor Metabolizer", "Deficient", "Variable", "*57:01 positive", "*15:02 negative, *57:01 positive",
+               "Malignant Hyperthermia Susceptibility", "increased risk of aminoglycoside-induced hearing loss"]
+    ordinary = ["Normal Metabolizer", "Normal", "*57:01 negative", "Uncertain Susceptibility", "Indeterminate",
+                "normal risk of aminoglycoside-induced hearing loss", "No Result", GENOTYPE_ONLY,
+                "uncertain risk of aminoglycoside-induced hearing loss"]
+    path = tmp_path / "pgx_genes.parquet"
+    pd.DataFrame([{"gene": p, "diplotype": "x", "phenotype": p, "phenotype_class": _pheno_class(p), "overall": "Strong",
+                   "evidence_level": "Strong", "call_level": "High"} for p in notable + ordinary]).to_parquet(path)
+    assert set(duckdb.sql(highlights.sql({"pgx_genes": path})).df().ref_key) == set(notable)
+
+
+def test_the_map_marks_the_same_medicine_genes():
+    marks = (Path(__file__).parents[1] / "viewer/src/lib/marks.ts").read_text()
+    assert re.findall(r"'(\w+)'", re.search(r"const NOT_NORMAL = \[(.*?)\]", marks)[1]) == list(highlights.NOT_NORMAL)
 
 
 def test_self_checks_pass_on_highlights_and_catch_an_upgraded_grade(tmp_path):

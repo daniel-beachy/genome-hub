@@ -492,7 +492,7 @@ def _available(ctx: Context) -> str | None:
 
 STAGE = Stage(
     name="publish",
-    version="7",
+    version="8",
     title="Publish a dashboard release",
     fn=build,
     inputs=_input_paths,

@@ -471,7 +471,8 @@ GENOTYPE_ONLY = "Genotype reported (guidelines use it directly)"
 
 PHENO_CLASS = [("poor", "Poor"), ("intermediate", "Intermediate"), ("ultrarapid", "Ultrarapid"), ("rapid", "Rapid"),
                ("normal", "Normal"), ("decreased", "Decreased"), ("increased", "Increased"), ("positive", "Positive"),
-               ("negative", "Negative"), ("possible", "Possible"), ("deficien", "Deficient"),
+               ("negative", "Negative"), ("possible", "Possible"), ("deficien", "Deficient"), ("variable", "Variable"),
+               ("susceptib", "Susceptible"),
                ("indeterminate", "Indeterminate"), ("risk", "Risk")]
 
 
@@ -501,6 +502,8 @@ def _pheno_class(phenotype: str) -> str:
         return "no_result"
     if phenotype == GENOTYPE_ONLY:
         return "genotype"
+    if "uncertain" in low:   # "Uncertain Susceptibility", "uncertain risk of …": no answer either way
+        return "other"
     if "increased risk" in low or "positive" in low and "negative" not in low:
         return "risk"
     for key, _ in PHENO_CLASS:
@@ -776,7 +779,7 @@ def _pgx_inputs(ctx: Context) -> list[Path]:
 
 
 PGX = Stage(
-    name="pgx", version="3", title="Medicines: PharmCAT diplotypes, phenotypes and guidelines", fn=_pgx,
+    name="pgx", version="4", title="Medicines: PharmCAT diplotypes, phenotypes and guidelines", fn=_pgx,
     inputs=_pgx_inputs, outputs=lambda ctx: [out_paths(ctx)["summary"], out_paths(ctx)["claims"]],
     available=_pgx_available,
 )

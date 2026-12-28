@@ -16,7 +16,9 @@ INPUTS = ["claims", "pgx_genes", "pgx_drugs", "hla_associations", "pgs_traits", 
           "repeats", "cnv_events"]
 EXTREME = 5          # polygenic percentile at or below this, or at or above 100 minus it, is a highlight
 UNCOMMON = 0.25      # a single-variant trait genotype shared by fewer than this share of people is a highlight
-NOT_NORMAL = ("poor", "intermediate", "decreased", "increased", "rapid", "ultrarapid", "positive")
+# Classes from stages/pgx.py (_pheno_class). viewer/src/lib/marks.ts has the same list; a test keeps them equal.
+NOT_NORMAL = ("poor", "intermediate", "decreased", "increased", "rapid", "ultrarapid", "positive", "risk", "deficien",
+              "variable", "susceptib")
 
 COLUMNS = ["kind", "kind_label", "section", "title", "statement", "notable_because", "overall", "evidence_level",
            "call_level", "ref_table", "ref_key", "sensitive", "extra", "sources"]

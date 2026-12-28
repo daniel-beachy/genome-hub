@@ -3,6 +3,9 @@
 import type { Manifest } from './data';
 import { query, useRelease, type Row } from './db';
 
+// The medicine-gene classes that aren't normal, as src/wgs/highlights.py has them (ADR-025).
+const NOT_NORMAL = ['poor', 'intermediate', 'decreased', 'increased', 'rapid', 'ultrarapid', 'positive', 'risk', 'deficien', 'variable', 'susceptib'];
+
 export interface Mark {
   id: string; section: string; gene: string; label: string; text: string; chrom: string; pos: number;
   /** 1 = on one copy, 2 = on both; null for a result about a whole gene or place, which covers both copies. */
@@ -21,7 +24,7 @@ function branches(m: Manifest): string[] {
   const place = (gene: string, c: string) => `(SELECT any_value(${c}) FROM genes x WHERE x.symbol = ${gene} AND length(x.chrom) <= 2)`;
   if (t.pgx_genes && t.genes) out.push(`SELECT g.gene, 'pgx_genes', 'pgx', g.gene, 'Medicine gene', g.phenotype,
     ${place('g.gene', 'x.chrom')}, ${place('g.gene', 'x.start')}, NULL, g.overall, false FROM pgx_genes g
-    WHERE g.phenotype_class NOT IN ('normal', 'genotype', 'other', 'no_result')`);
+    WHERE g.phenotype_class IN (${NOT_NORMAL.map((c) => `'${c}'`).join(', ')})`);
   if (t.trait_snps) out.push(`SELECT rsid, 'trait_snps', 'traits', gene, label, 'Genotype ' || genotype || '. ' || coalesce(effect_text, 'The study does not say which allele has the effect.'), chrom, pos, NULL, overall, false
     FROM trait_snps WHERE overall <> 'Not callable'`);
   if (t.special_genes && t.genes) out.push(`SELECT s.gene, 'special_genes', 'carrier', s.gene, 'Hard-to-read gene', s.statement,

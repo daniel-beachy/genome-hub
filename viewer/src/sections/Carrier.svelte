@@ -12,6 +12,7 @@
   import PhasePairs from '../components/PhasePairs.svelte';
   import Explain from '../components/Explain.svelte';
   import Term from '../components/Term.svelte';
+  import Icon from '../components/Icon.svelte';
 
   let { m, def }: { m: Manifest; def: SectionDef } = $props();
   let rows = $state<Row[]>([]);
@@ -24,9 +25,9 @@
 </script>
 
 <div class="grid">
-  <div class="banner small"><span class="bi">{def.icon}</span>
+  <div class="banner small"><span class="bi"><Icon name={def.icon} /></span>
     <div><strong>{def.title}</strong> — conditions that need <em>two</em> altered copies of a gene, where you have one. Carriers are almost always healthy; this matters mainly for family planning.</div>
-    {#if learnSlug}<button onclick={() => go('learn', learnSlug)}>📖 Background</button>{/if}
+    {#if learnSlug}<button onclick={() => go('learn', learnSlug)}><Icon name="book" /> Background</button>{/if}
   </div>
 
   <div class="two">

@@ -14,6 +14,7 @@
   import AbsRisk from '../components/AbsRisk.svelte';
   import AskAI from '../components/AskAI.svelte';
   import { highlightItem } from '../lib/askai';
+  import Icon from '../components/Icon.svelte';
 
   let { m, def }: { m: Manifest; def: SectionDef } = $props();
   let rows = $state<Row[]>([]);
@@ -44,9 +45,9 @@
 </script>
 
 <div class="grid">
-  <div class="banner small"><span class="bi">{def.icon}</span>
+  <div class="banner small"><span class="bi"><Icon name={def.icon} /></span>
     <div><strong>{def.title}</strong> — the results most worth knowing about, gathered from every section. Nothing here is new: each card is a result another section already graded, picked by a fixed rule, with its grade unchanged.</div>
-    {#if learnSlug}<button onclick={() => go('learn', learnSlug)}>📖 Background</button>{/if}
+    {#if learnSlug}<button onclick={() => go('learn', learnSlug)}><Icon name="book" /> Background</button>{/if}
   </div>
 
   <Card title="Your highlights" subtitle="Strongest evidence first. Each card says why it is here; open its section for the full evidence.">
@@ -142,7 +143,8 @@
   h4 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
   .statement { margin: 0; font-size: 0.92rem; overflow-wrap: anywhere; }
   .why { margin: 0; }
-  .grades { display: flex; gap: 14px; flex-wrap: wrap; }
+  .grades { display: flex; gap: 6px 14px; flex-wrap: wrap; }
+  .grades .pill { margin-left: 6px; }
   .foot { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: auto; padding-top: 4px; }
   .srcs { display: flex; gap: 8px; flex-wrap: wrap; flex: 1 1 auto; min-width: 0; }
   .srcs a, .srcs span { overflow-wrap: anywhere; }

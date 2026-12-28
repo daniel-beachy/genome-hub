@@ -17,7 +17,7 @@
 </section>
 
 <style>
-  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; min-width: 0; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 18px 20px; min-width: 0; }
   header { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin-bottom: 10px; }
   header p { margin: 0; }
   h3 { margin: 0 0 2px; }

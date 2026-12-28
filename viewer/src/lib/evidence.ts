@@ -1,8 +1,9 @@
 // Plain-language helpers for annotations and graded claims (evidence model: docs/DECISIONS.md ADR-013).
 import type { Row } from './db';
 
-export const OVERALL_PILL: Record<string, string> = { Strong: 'pass', Moderate: 'partial', Limited: '', 'Not callable': 'fail' };
-export const CALL_PILL: Record<string, string> = { High: 'pass', Medium: 'partial', Low: 'warn', 'Not callable': 'fail' };
+// Grades look like stain strength (`.pill.gr` in app.css), not like good or bad news.
+export const OVERALL_PILL: Record<string, string> = { Strong: 'gr g3', Moderate: 'gr g2', Limited: 'gr g1', 'Not callable': 'gr g0' };
+export const CALL_PILL: Record<string, string> = { High: 'gr g3', Medium: 'gr g2', Low: 'gr g1 low', 'Not callable': 'gr g0' };
 // Read re-count verdicts (ADR-022): icon, pill class, short word, tooltip.
 export const RECOUNT: Record<string, { icon: string; pill: string; word: string; title: string }> = {
   confirmed: { icon: '✓', pill: 'pass', word: 'matches', title: 'Re-counted from the raw reads: they fit the same genotype as the call' },

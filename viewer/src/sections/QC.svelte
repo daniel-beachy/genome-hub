@@ -178,7 +178,7 @@
           <div>
             <h4>Which letter changed to which</h4>
             <Bars data={v.hist.substitutions.map(([s, n]: [string, number]) => ({ label: s, value: n, color: subColor(s) }))} fmt={compact} height={180} rotate />
-            <p class="small faint"><span style="color: var(--accent)">Blue</span> = <Term t="Transition" label="transitions" /> (A↔G, C↔T), <span style="color: var(--accent-2)">pink</span> = transversions. Biology makes transitions about twice as common.</p>
+            <p class="small faint"><span style="color: var(--accent)">Violet</span> = <Term t="Transition" label="transitions" /> (A↔G, C↔T), <span style="color: var(--accent-2)">pink</span> = transversions. Biology makes transitions about twice as common.</p>
           </div>
           <div>
             <h4>Allele balance at heterozygous sites</h4>
@@ -200,7 +200,7 @@
           <div>
             <h4>Indel sizes</h4>
             <Bars data={v.hist.indel_length.filter(([l]: [number]) => Math.abs(l) <= 12 && l !== 0).map(([l, n]: [number, number]) => ({ label: String(l), value: n, color: l < 0 ? 'var(--accent-2)' : 'var(--accent)' }))} fmt={compact} height={170} />
-            <p class="small faint">Negative = deletion (pink), positive = insertion (blue), in letters. Single-letter indels dominate, as expected.</p>
+            <p class="small faint">Negative = deletion (pink), positive = insertion (violet), in letters. Single-letter indels dominate, as expected.</p>
           </div>
           <div>
             <h4>Record types in the VCF</h4>

@@ -14,6 +14,7 @@
   import CnvScan from '../components/CnvScan.svelte';
   import Explain from '../components/Explain.svelte';
   import Term from '../components/Term.svelte';
+  import Icon from '../components/Icon.svelte';
 
   let { m, def, sex }: { m: Manifest; def: SectionDef; sex?: string } = $props();
 
@@ -43,9 +44,9 @@
 </script>
 
 <div class="grid">
-  <div class="banner small"><span class="bi">{def.icon}</span>
+  <div class="banner small"><span class="bi"><Icon name={def.icon} /></span>
     <div><strong>{def.title}</strong> — variants with documented links to disease, sorted from “a clinician would act on this” to “interesting but weak”. Every finding shows how strong the science is, how sure we are of your genotype, and who says so.</div>
-    {#if learnSlug}<button onclick={() => go('learn', learnSlug)}>📖 Background</button>{/if}
+    {#if learnSlug}<button onclick={() => go('learn', learnSlug)}><Icon name="book" /> Background</button>{/if}
   </div>
 
   <Explain title="How to read this page (start here)" learn="From variant to meaning">

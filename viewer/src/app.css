@@ -1,30 +1,38 @@
+/* The look and the reasons for it: docs/design.md. Colours come from a Giemsa-stained chromosome slide: violet stain,
+   eosin pink for marks, and grades drawn as stain strength rather than as traffic lights. */
 :root, [data-theme='dark'] {
-  --bg: #0b1120; --panel: #111a2e; --panel-2: #0f172a; --border: #22304a; --text: #e5e7eb; --muted: #94a3b8;
-  --faint: #64748b; --accent: #38bdf8; --accent-2: #f472b6; --good: #22c55e; --warn: #f59e0b; --bad: #ef4444;
-  --chip: #1e293b; --shadow: 0 10px 30px rgba(0, 0, 0, 0.35); --code: #0b1222;
+  --bg: #15111b; --panel: #1d1826; --panel-2: #241e2f; --border: #372f45; --text: #efebf5; --muted: #b5abc4;
+  --faint: #9489a5; --accent: #bfa6f5; --on-accent: #1a1126; --accent-2: #ff8fa6;
+  --good: #7cc9a2; --warn: #e6b05c; --bad: #ff8577; --chip: #2d2639; --shadow: 0 12px 32px rgba(8, 4, 14, 0.5); --code: #241e2f;
+  --stain-0: #3a324a; --stain-1: #4b3f63; --stain-2: #63507f; --stain-3: #7e66a3; --stain-4: #9d82c9; --mark: #ff7d98;
   color-scheme: dark;
 }
 [data-theme='light'] {
-  --bg: #f6f7fb; --panel: #ffffff; --panel-2: #f1f5f9; --border: #dbe2ea; --text: #0f172a; --muted: #475569;
-  --faint: #64748b; --accent: #0284c7; --accent-2: #db2777; --good: #15803d; --warn: #b45309; --bad: #b91c1c;
-  --chip: #e2e8f0; --shadow: 0 10px 30px rgba(15, 23, 42, 0.12); --code: #f1f5f9;
+  --bg: #f3f2f6; --panel: #ffffff; --panel-2: #f6f4f9; --border: #dcd6e5; --text: #221932; --muted: #564b68;
+  --faint: #6f6480; --accent: #5a35a6; --on-accent: #ffffff; --accent-2: #b81f4e;
+  --good: #1d6e48; --warn: #8a5300; --bad: #b3261e; --chip: #ebe6f2; --shadow: 0 12px 32px rgba(40, 24, 66, 0.14); --code: #efecf4;
+  --stain-0: #e6dff1; --stain-1: #cdbfe3; --stain-2: #ab95cd; --stain-3: #8468b2; --stain-4: #5f4193; --mark: #d1224f;
   color-scheme: light;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); }
-body { font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+body { font: 15px/1.55 'Archivo Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
-h1, h2, h3, h4 { line-height: 1.25; margin: 0 0 0.5em; }
+h1, h2, h3, h4 { line-height: 1.2; margin: 0 0 0.5em; font-weight: 640; font-stretch: 112%; text-wrap: balance; }
+h1 { font-size: 1.9rem; font-stretch: 118%; letter-spacing: -0.012em; }
 h2 { font-size: 1.35rem; }
-h3 { font-size: 1.05rem; }
+h3 { font-size: 1.08rem; }
 p { margin: 0 0 0.8em; }
 code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
-code { background: var(--code); padding: 0.1em 0.35em; border-radius: 4px; }
+code { background: var(--code); padding: 0.1em 0.35em; border-radius: 3px; }
+/* Condensed, for gene symbols and labels in tight places */
+.narrow { font-stretch: 82%; }
 .muted { color: var(--muted); }
 .faint { color: var(--faint); }
-.small { font-size: 0.85rem; }
+.small { font-size: 0.87rem; }
 .grid { display: grid; gap: 16px; }
+.grid > * { min-width: 0; }
 /* min(100%, …) so a column never forces a phone-width page wider than the screen */
 .cols-2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
 .cols-3 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
@@ -35,23 +43,38 @@ code { background: var(--code); padding: 0.1em 0.35em; border-radius: 4px; }
 .spacer { flex: 1; }
 button, select, input {
   font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--border);
-  border-radius: 8px; padding: 6px 10px;
+  border-radius: 6px; padding: 6px 11px;
 }
 button { cursor: pointer; }
 button:hover { border-color: var(--accent); }
-button.primary { background: var(--accent); color: #04121f; border-color: var(--accent); font-weight: 600; }
-input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 table { border-collapse: collapse; width: 100%; }
-th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
-th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 600; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { font-size: 0.82rem; font-stretch: 88%; color: var(--muted); font-weight: 600; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
-.pill { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 1px 9px; font-size: 0.78rem; font-weight: 600; background: var(--chip); }
-.pill.pass, .pill.ready { color: var(--good); background: color-mix(in srgb, var(--good) 15%, transparent); }
-.pill.warn, .pill.partial { color: var(--warn); background: color-mix(in srgb, var(--warn) 15%, transparent); }
-.pill.fail, .pill.unavailable { color: var(--bad); background: color-mix(in srgb, var(--bad) 15%, transparent); }
+.pill { display: inline-flex; align-items: center; gap: 5px; border-radius: 4px; padding: 1px 7px; font-size: 0.8rem; font-weight: 600; font-stretch: 90%; background: var(--chip); }
+.pill.pass, .pill.ready { color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }
+.pill.warn, .pill.partial { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.pill.fail, .pill.unavailable { color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); }
 .pill.soon { color: var(--muted); }
+/* Grades: three cells that fill with stain. How sure we are, not whether the news is good. */
+.pill.gr { background: none; padding: 1px 0; color: var(--text); white-space: nowrap; }
+.pill.gr::before { content: ''; flex: none; width: 23px; height: 9px;
+  --on: var(--stain-4); --off: color-mix(in srgb, var(--stain-4) 14%, transparent);
+  background: linear-gradient(90deg, var(--a, var(--off)) 0 7px, transparent 7px 8px, var(--b, var(--off)) 8px 15px, transparent 15px 16px, var(--c, var(--off)) 16px);
+  outline: 1px solid color-mix(in srgb, var(--stain-4) 60%, transparent); outline-offset: 1px; }
+.pill.g1::before { --a: var(--on); }
+.pill.g2::before { --a: var(--on); --b: var(--on); }
+.pill.g3::before { --a: var(--on); --b: var(--on); --c: var(--on); }
+.pill.g1, .pill.g0 { color: var(--muted); }
+.pill.g0::before { outline-style: dashed; --off: transparent; }
+.pill.low { color: var(--warn); }
 /* gnomAD flagged its own calls at this site: the frequency is shown but not graded (ADR-023 addendum) */
 .gnflag { color: var(--warn); }
-.kpi { font-size: 1.7rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-.lead { font-size: 1.05rem; color: var(--muted); max-width: 70ch; }
-.card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; min-width: 0; }
+.kpi { font-size: 1.6rem; font-weight: 600; font-stretch: 112%; font-variant-numeric: tabular-nums; }
+.lead { font-size: 1.05rem; color: var(--muted); max-width: 66ch; text-wrap: pretty; }
+.card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 18px 20px; min-width: 0; }
+.link { background: none; border: 0; padding: 0; color: var(--accent); }
+.link:hover { text-decoration: underline; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

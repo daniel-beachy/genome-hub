@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   // Sync (ADR-030 addendum): while the drive with the raw data is plugged in, offer to run `wgs refresh` (newer
   // knowledge, re-run, publish) and show its progress. Only the Mac app's launcher answers /api/sync.
   let st = $state<any>(null);
@@ -34,16 +35,16 @@
         {#if st.lines?.length > 1}<details class="small"><summary>Progress</summary><pre>{st.lines.join('\n')}</pre></details>{/if}
       </div>
     {:else if st.exit === 0}
-      <span aria-hidden="true">✅</span>
+      <Icon name="ok" />
       <div class="body"><strong>Sync finished</strong> <span class="muted small">at {time(st.finished)}.</span> {st.lines?.at(-1) ?? ''}</div>
       <button class="primary" onclick={() => { location.hash = '#/changes'; location.reload(); }}>See what changed</button>
     {:else if st.exit != null}
-      <span aria-hidden="true">⚠️</span>
+      <Icon name="warn" />
       <div class="body"><strong>Sync stopped with an error.</strong> <span class="muted small">Nothing was published. The full log is in Genome Hub's logs folder (refresh.log).</span>
         {#if st.lines?.length}<pre class="small">{st.lines.slice(-6).join('\n')}</pre>{/if}</div>
       {#if st.drive}<button onclick={start}>Try again</button>{/if}
     {:else}
-      <span aria-hidden="true">💾</span>
+      <Icon name="drive" />
       <div class="body">
         <strong>Drive connected.</strong>
         {#if newer.length}<span class="small">Newer knowledge since your results: {newer.join(', ')}.</span>
@@ -57,7 +58,7 @@
 {/if}
 
 <style>
-  .sync { display: flex; align-items: flex-start; gap: 12px; margin: 10px 16px 0; padding: 10px 14px; border-radius: 12px;
+  .sync { display: flex; align-items: flex-start; gap: 12px; margin: 0 0 16px; padding: 10px 14px; border-radius: 8px;
     background: color-mix(in srgb, var(--accent) 10%, var(--panel)); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
   .body { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
   .line { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
@@ -66,5 +67,5 @@
   .warn { color: var(--warn); width: 100%; }
   .spin { display: inline-block; animation: spin 1.2s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
-  button.primary { background: var(--accent); color: #0b1020; border: 0; border-radius: 8px; padding: 6px 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  button.primary { background: var(--accent); color: var(--on-accent); border: 0; border-radius: 8px; padding: 6px 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 </style>

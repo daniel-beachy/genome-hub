@@ -6,6 +6,7 @@
   import { go } from '../lib/router.svelte';
   import { OVERALL_PILL } from '../lib/evidence';
   import Card from '../components/Card.svelte';
+  import Icon from '../components/Icon.svelte';
 
   let { doc, def }: { doc: any; def: SectionDef } = $props();
   const cm = $derived(Object.fromEntries((doc.citations ?? []).map((c: any) => [c.ref, c])));
@@ -40,7 +41,7 @@
 {/snippet}
 
 <div class="page">
-  <Card title={`${def.icon} ${def.title}`} subtitle={`Written by ${doc.author}${doc.written ? `, last reviewed ${doc.written}` : ''}; checked against release ${doc.checked_against}.`}>
+  <Card title={def.title} subtitle={`Written by ${doc.author}${doc.written ? `, last reviewed ${doc.written}` : ''}; checked against release ${doc.checked_against}.`}>
     {#snippet aside()}<span class="pill opinion" title="Not produced by a rule: an AI's reading of the results">Opinion</span>{/snippet}
     <p class="note">An AI's ranked reading of your results: what may affect your life, what is good to know, and what
       is unusual about you, good and bad. Every point cites the results it rests on (the chips, with each result's

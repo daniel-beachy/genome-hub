@@ -1,7 +1,8 @@
 <script lang="ts">
   import { loadIndex, loadManifest, loadDoc, loadFindings, type Index, type Manifest } from './lib/data';
   import { route, go } from './lib/router.svelte';
-  import { SECTION_DEFS } from './lib/sections';
+  import { SECTION_DEFS, GROUPS } from './lib/sections';
+  import Icon from './components/Icon.svelte';
   import Overview from './sections/Overview.svelte';
   import QC from './sections/QC.svelte';
   import Variants from './sections/Variants.svelte';
@@ -23,6 +24,7 @@
   let theme = $state(localStorage.getItem('theme') ?? 'dark');
   $effect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem('theme', theme); });
 
+  let menuOpen = $state(false);
   let index = $state<Index | null>(null);
   let releaseId = $state<string>('');
   let m = $state<Manifest | null>(null);
@@ -50,35 +52,52 @@
   $effect(() => { document.title = `${def.title} · Genome Hub`; });
 </script>
 
-<header>
-  <div class="bar">
-    <a class="brand" href="#/overview"><img src="./favicon.svg" alt="" width="26" height="26" /><span>Genome Hub</span></a>
-    {#if m}<span class="faint small mono sample">{m.sample}</span>{/if}
-    <span class="spacer"></span>
-    {#if index && index.releases.length > 1}
-      <label class="small muted">Release <select bind:value={releaseId}>{#each index.releases as r}<option value={r.id}>{r.id}</option>{/each}</select></label>
-    {:else if m}<span class="small faint" title="Each pipeline run creates a dated release">release {m.id}</span>{/if}
-    <button class="icon" title="Toggle light / dark" onclick={() => (theme = theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? '☀️' : '🌙'}</button>
-    {#if m?.truth_set}<a class="small" href={PORTFOLIO} target="_blank" rel="noreferrer" title="More projects by Daniel Beachy">More projects ↗</a>{/if}
-  </div>
-  <nav>
-    {#each navDefs as s}
-      <a href={`#/${s.id}`} class:active={def.id === s.id} class:soon={!s.ready} onclick={(e) => { e.preventDefault(); go(s.id); }}>{s.icon} {s.title}</a>
-    {/each}
-  </nav>
+<svelte:window onkeydown={(e) => { if (e.key === 'Escape') menuOpen = false; }} />
+
+<a class="skip" href="#main" onclick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>Skip to the page</a>
+<div class="shell">
+  <header>
+    <div class="bar">
+      <a class="brand" href="#/overview"><img src="./favicon.svg" alt="" width="26" height="26" /><span>Genome Hub</span></a>
+      <span class="here narrow">{def.title}</span>
+      <button class="menu" aria-expanded={menuOpen} aria-controls="nav" onclick={() => (menuOpen = !menuOpen)}><Icon name={menuOpen ? 'close' : 'menu'} /> Menu</button>
+    </div>
+    <div class="side" id="nav" class:open={menuOpen}>
+      <nav aria-label="Sections">
+        {#each GROUPS as [g, label]}
+          <div class="group">
+            {#if label}<p class="narrow">{label}</p>{/if}
+            {#each navDefs.filter((s) => s.group === g) as s (s.id)}
+              <a href={`#/${s.id}`} class:active={def.id === s.id} aria-current={def.id === s.id ? 'page' : undefined}
+                onclick={(e) => { e.preventDefault(); menuOpen = false; go(s.id); }}><Icon name={s.icon} /> {s.title}</a>
+            {/each}
+          </div>
+        {/each}
+      </nav>
+      <div class="foot small">
+        <button class="theme" type="button" onclick={() => (theme = theme === 'dark' ? 'light' : 'dark')}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /> {theme === 'dark' ? 'Light' : 'Dark'} theme</button>
+        {#if index && index.releases.length > 1}
+          <label class="muted">Release <select bind:value={releaseId}>{#each index.releases as r}<option value={r.id}>{r.id}</option>{/each}</select></label>
+        {:else if m}<span class="faint" title="Each pipeline run creates a dated release">Release {m.id}</span>{/if}
+        {#if m}<span class="faint">Sample {m.sample}</span>{/if}
+        {#if m?.truth_set}<a href={PORTFOLIO} target="_blank" rel="noreferrer" title="More projects by Daniel Beachy">More projects <Icon name="external" /></a>{/if}
+      </div>
+    </div>
+  </header>
+
+  <div class="page">
   <SyncBanner />
   {#if m?.truth_set}
-    <div class="demo" role="note">
+    <div class="demo small" role="note">
       <strong>Demo</strong>
-      <span>This dashboard shows <b>{m.sample}</b>, a reference genome shared openly through the Personal Genome
+      <span>This is <b>{m.sample}</b>, a reference genome shared openly through the Personal Genome
         Project, not the dashboard owner's genome. Its genotypes are the
         {#if m.truth_set.url}<a href={m.truth_set.url} target="_blank" rel="noreferrer">{m.truth_set.label}</a>{:else}{m.truth_set.label}{/if}
         inside its confident regions; with no raw reads, the read-based checks are left out.</span>
     </div>
   {/if}
-</header>
 
-<main>
+<main id="main" tabindex="-1">
   {#if error}
     <div class="card"><h2>No data yet</h2><p>{error}</p><p class="small muted">The dashboard looks for <code>wgs-data/releases/index.json</code> next to (or above) the launcher.</p></div>
   {:else if !m}
@@ -105,27 +124,48 @@
   <p>For learning and curiosity — not a medical test or diagnosis. Discuss anything health-related with a clinician and confirm with a clinical-grade test.
     {#if m?.truth_set}Demo built from public reference data (HG002, Genome in a Bottle).{:else}Runs entirely on this computer; your genome never leaves it.{/if} · <a href={PORTFOLIO} target="_blank" rel="noreferrer">daniel-beachy.github.io</a></p>
 </footer>
+  </div>
+</div>
 
 <style>
-  header { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
-  .bar { display: flex; align-items: center; gap: 14px; padding: 10px 24px 4px; max-width: 1400px; margin: 0 auto; }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.05rem; color: var(--text); }
+  .shell { display: grid; grid-template-columns: 216px minmax(0, 1fr); min-height: 100vh; }
+  header { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; background: var(--panel); border-right: 1px solid var(--border); z-index: 20; }
+  .bar { display: flex; align-items: center; gap: 12px; padding: 18px 18px 10px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 680; font-stretch: 112%; font-size: 1.05rem; color: var(--text); }
   .brand:hover { text-decoration: none; }
-  .icon { padding: 4px 8px; }
-  @media (max-width: 700px) { .bar { flex-wrap: wrap; gap: 6px 12px; padding: 8px 16px 4px; } .sample { display: none; } }
-  nav { display: flex; gap: 2px; padding: 4px 18px 0; overflow-x: auto; max-width: 1400px; margin: 0 auto; scrollbar-width: none; }
-  nav a { white-space: nowrap; padding: 8px 12px; color: var(--muted); border-bottom: 2px solid transparent; font-size: 0.9rem; }
-  nav a:hover { color: var(--text); text-decoration: none; }
-  nav a.active { color: var(--text); border-bottom-color: var(--accent); }
-  nav a.soon { opacity: 0.65; }
-  main { max-width: 1400px; margin: 0 auto; padding: 22px 24px 40px; }
-  footer { max-width: 1400px; margin: 0 auto; padding: 0 24px 30px; }
-  .sample { padding-top: 2px; }
-  .demo { display: flex; gap: 10px; align-items: baseline; max-width: 1400px; margin: 0 auto; padding: 7px 24px;
-    font-size: 0.85rem; color: var(--text); background: color-mix(in srgb, var(--accent) 14%, transparent);
-    border-top: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
-  .demo strong { flex: none; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: var(--bg);
-    font-size: 0.75rem; letter-spacing: 0.04em; text-transform: uppercase; }
-  @media (max-width: 700px) { .demo { padding: 6px 16px; font-size: 0.8rem; } }
-  @media (max-width: 700px) { .sample { display: none; } }
+  .menu, .here { display: none; }
+  .side { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; }
+  .group { padding: 0 10px 10px; }
+  .group p { margin: 8px 8px 4px; color: var(--faint); font-size: 0.85rem; }
+  nav a { display: flex; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 6px; color: var(--muted); }
+  nav a:hover { color: var(--text); background: var(--panel-2); text-decoration: none; }
+  nav a.active { color: var(--text); background: var(--chip); font-weight: 600; }
+  nav a.active :global(svg) { color: var(--mark); }
+  .foot { margin-top: auto; padding: 12px 18px 18px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+  .foot select { max-width: 100%; }
+  .theme { margin-bottom: 4px; }
+  .page { min-width: 0; padding: 22px 28px 0; }
+  main { max-width: 1240px; margin: 0 auto; padding-bottom: 40px; outline: none; }
+  footer { max-width: 1240px; margin: 0 auto; padding: 0 0 30px; }
+  .demo { display: flex; gap: 10px; align-items: baseline; max-width: 1240px; margin: 0 auto 18px; padding: 8px 12px; border: 1px solid var(--border);
+    border-left: 3px solid var(--mark); border-radius: 0 6px 6px 0; background: var(--panel); }
+  .demo strong { flex: none; }
+  .skip { position: absolute; left: -999px; z-index: 40; background: var(--panel); padding: 8px 12px; }
+  .skip:focus { left: 8px; top: 8px; }
+  @media (max-width: 900px) {
+    .shell { display: block; }
+    header { height: auto; max-height: 100vh; border-right: 0; border-bottom: 1px solid var(--border); }
+    .bar { padding: 8px 16px; }
+    .here { display: block; flex: 1; min-width: 0; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .menu { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; }
+    .side { display: none; }
+    .side.open { display: flex; }
+    nav { display: grid; grid-template-columns: 1fr 1fr; }
+    .group:first-child { grid-column: 1 / -1; }
+    nav a { padding: 10px 8px; }
+    .foot { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 14px; border-top: 1px solid var(--border); }
+    .theme { margin: 0; }
+    .page { padding: 16px 16px 0; }
+    .demo { display: block; }
+  }
 </style>

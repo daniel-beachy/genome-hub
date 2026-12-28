@@ -10,7 +10,7 @@
   import Locus from '../components/Locus.svelte';
   import Term from '../components/Term.svelte';
   import Explain from '../components/Explain.svelte';
-  import { IMPACT_PILL, IMPACT_WORD, CLASS_LABEL, CLASS_PILL, OVERALL_PILL, CALL_PILL, STAR_WORD, CONTINENTS,
+  import { copyState, type CopyState, IMPACT_PILL, IMPACT_WORD, CLASS_LABEL, CLASS_PILL, OVERALL_PILL, CALL_PILL, STAR_WORD, CONTINENTS,
     consequenceWord, consequenceLabel, aaShort, stars, pct, rarity, carriersOf, parseSources } from '../lib/evidence';
 
   let { m, def, sex = '' }: { m: Manifest; def: SectionDef; sex?: string } = $props();
@@ -149,11 +149,11 @@
     callable = c.rows[0]?.state ?? 'unknown';
   }
 
-  const zygWord = (r: Row) => {
-    if (r.zygosity === 'het') return 'one of your two copies';
-    if (r.zygosity === 'hom') return (r.chrom === 'X' || r.chrom === 'Y') && sex === 'XY' && r.chrom !== 'MT' ? 'your single copy (hemizygous)' : r.chrom === 'MT' ? 'your mitochondrial DNA' : 'both of your copies';
-    return 'neither copy (reference)';
+  const PLACE: Record<CopyState, string> = {
+    one: 'one of your two copies', both: 'both of your copies', only: 'your single copy (hemizygous)', every: 'every copy you have',
+    mt: 'your mitochondrial DNA', mt_part: 'part of your mitochondrial DNA',
   };
+  const zygWord = (r: Row) => (['het', 'hom', 'hemi'].includes(r.zygosity) ? PLACE[copyState(r, sex)] : 'neither copy (reference)');
   const typeWord: Record<string, string> = { SNV: 'a single-letter change', INS: 'an insertion', DEL: 'a deletion', MNV: 'a multi-letter change' };
   const fmtAllele = (s: string) => (s.length > 14 ? s.slice(0, 12) + '…' : s);
   const gnomad = (r: Row) => `https://gnomad.broadinstitute.org/variant/${r.chrom}-${r.pos}-${r.ref}-${r.alt}?dataset=gnomad_r2_1`;
@@ -204,7 +204,7 @@
 
           <h4>How common it is</h4>
           {#if a.af_1kg != null}
-            <p>{pct(a.af_1kg)} of chromosomes in 1000 Genomes carry it — <strong>{rarity(a.af_1kg)}</strong>. About {pct(carriersOf(a.af_1kg))} of people have at least one copy{a.zygosity === 'hom' && r.chrom !== 'X' && r.chrom !== 'Y' && r.chrom !== 'MT' ? `, and about ${pct(a.af_1kg ** 2)} have two like you` : ''}.</p>
+            <p>{pct(a.af_1kg)} of chromosomes in 1000 Genomes carry it — <strong>{rarity(a.af_1kg)}</strong>. About {pct(carriersOf(a.af_1kg))} of people have at least one copy{copyState(a, sex) === 'both' && r.chrom !== 'X' && r.chrom !== 'Y' ? `, and about ${pct(a.af_1kg ** 2)} have two like you` : ''}.</p>
             <div class="afbars">
               {#each CONTINENTS as [k, label]}
                 {@const f = a[`af_1kg_${k}`]}

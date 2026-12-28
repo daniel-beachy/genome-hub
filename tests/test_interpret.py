@@ -6,6 +6,7 @@ import pytest
 from wgs import evidence as ev
 from wgs import inheritance as inh
 from wgs.interpret import Kb
+from wgs.stages import annotate
 
 
 def test_from_text_and_cues():
@@ -125,3 +126,47 @@ def test_asserted_conditions_discount_gene_wide_submissions():
     keep, other = _asserted(conds, subs, "pathogenic")
     assert [c.name for c in keep] == ["DFNB1A"] and [c.name for c in other] == ["KID syndrome"]
     assert _asserted(conds, [], "pathogenic") == (conds, [])
+
+
+# (chrom, pos, zygosity, sex) -> state, copies in words, role for an X-linked recessive condition
+SHARED_END = 1_000_000      # inside the stretch X and Y share (GRCh37)
+@pytest.mark.parametrize(("chrom", "pos", "zyg", "sex", "state", "words", "role"), [
+    ("X", 50_000_000, "hom", "XY", "only", "You carry one copy (on your single X chromosome).", "affected"),
+    ("X", 50_000_000, "hemi", "XY", "only", "You carry one copy (on your single X chromosome).", "affected"),
+    ("X", 50_000_000, "hemi", None, "only", "You carry one copy (on your single X chromosome).", "affected"),
+    ("X", 50_000_000, "hom", "XY? (low chrY coverage)", "only", "on your single X chromosome", "affected"),
+    ("X", 50_000_000, "hom", "XX", "both", "You carry two copies (both chromosomes).", "affected"),
+    ("X", 50_000_000, "hom", None, "every", "You carry it on every X chromosome you have.", "affected"),
+    ("X", 50_000_000, "het", "XX", "one", "You carry one copy.", "carrier"),
+    ("X", 50_000_000, "het", "XY", "one", "You carry one copy.", "unknown"),
+    ("X", SHARED_END, "hom", "XY", "both", "You carry two copies (both chromosomes).", "affected"),
+    ("X", SHARED_END, "hom", "XX", "both", "You carry two copies (both chromosomes).", "affected"),
+    ("Y", 15_000_000, "hom", "XY", "only", "You carry one copy (on your single Y chromosome).", "affected"),
+    ("Y", 15_000_000, "hemi", None, "only", "You carry one copy (on your single Y chromosome).", "unknown"),
+    ("MT", 3_243, "hom", "XX", "mt", "You carry it in your mitochondrial DNA.", "unknown"),
+    ("MT", 3_243, "hemi", "XY", "mt", "You carry it in your mitochondrial DNA.", "unknown"),
+    ("MT", 3_243, "het", None, "mt_part", "You carry it in part of your mitochondrial DNA.", "unknown"),
+    ("7", 117_000_000, "hom", "XY", "both", "You carry two copies (both chromosomes).", "affected"),
+])
+def test_copies_in_words_on_x_y_and_mitochondria(chrom, pos, zyg, sex, state, words, role):
+    assert ev.copy_state(chrom, pos, zyg, sex) == state
+    got, why = ev.role({"XLR"}, zyg, chrom, pos, sex)
+    assert got == role
+    row = {"chrom": chrom, "pos": pos, "ref": "A", "alt": "G", "zygosity": zyg}
+    text = annotate._statement("pathogenic", "a condition", state, got, row, "GENE")
+    assert words in text
+    if state in ("only", "mt"):
+        assert annotate._genotype(row, state) == "G" and "both copies" not in why
+    if state.startswith("mt"):
+        assert "one copy" not in text and "chromosome" not in text
+
+
+def test_a_single_x_call_is_recounted_as_one_copy():
+    import pandas as pd
+
+    from wgs.stages import recount
+    claims = pd.DataFrame([{"chrom": "X", "pos": 50_000_000, "ref": "A", "alt": "G", "copies": 1, "zygosity": z,
+                            "gene": "G1", "rsid": None} for z in ("hemi",)])
+    variants = pd.DataFrame(columns=["chrom", "pos", "ref", "alt", "gt", "zygosity"])
+    t = recount.claim_targets(claims, variants, None)[0]    # the genetic sex isn't known, the caller wrote 1
+    assert (t.expected, t.ploidy) == (1, 1) and recount.call(20, 20, t.ploidy)[0] == 1

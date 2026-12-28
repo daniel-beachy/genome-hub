@@ -423,8 +423,8 @@ def grade_components(rows: list[dict], pca_variants: int | None) -> list[dict]:
                                   f"get up to this much by chance"]
         elif r["share"] >= 0.5 and r["reference_own_share"] is None:   # AMR: every population in the panel is ADMIXED
             ev, why = "Moderate", ["Your main group; every reference population of this group is itself recently mixed "
-                                   "(admixed), so the share says how close you are to that mix, and it can't be checked on "
-                                   "reference people of unmixed ancestry"]
+                                   "(admixed), so the share says how close you are to that mix, and it can't be "
+                                   "checked on reference people of unmixed ancestry"]
         elif r["share"] >= 0.5:
             ev, why = "Strong", [f"Your main group; the method gives reference people of this group "
                                  f"{r['reference_own_share']:.0%} on average when they are left out"]

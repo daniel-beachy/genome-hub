@@ -296,7 +296,27 @@ def is_lof(consequence: str | None) -> bool:
     return bool(set((consequence or "").split("&")) & LOF)
 
 
-def role(modes: set[str], zygosity: str | None, chrom: str | None) -> tuple[str, str]:
+# The ends of X and Y are shared (pseudoautosomal), so everyone has two copies there. GRCh37, 1-based (GRC).
+PAR = {"X": [(60001, 2699520), (154931044, 155260560)], "Y": [(10001, 2649520), (59034050, 59363566)]}
+
+
+def copy_state(chrom: str | None, pos: int | None, zygosity: str | None, sex: str | None) -> str:
+    """How many copies of this place you have, and how many carry the variant: 'one' or 'both' of two, 'only' (there is
+    just one), 'every' (all you have, but the genetic sex that says how many is unknown), 'mt' / 'mt_part' (all or part
+    of your mitochondrial DNA). Many callers write 1/1 for a single X, so the genotype alone can't say."""
+    if chrom == "MT":
+        return "mt_part" if zygosity == "het" else "mt"
+    if chrom not in PAR or any(a <= (pos or 0) <= b for a, b in PAR[chrom]):
+        return "both" if zygosity == "hom" else "one"
+    if zygosity == "hemi" or chrom == "Y" or (sex or "").startswith("XY"):
+        return "one" if zygosity == "het" else "only"
+    if zygosity == "hom":
+        return "both" if (sex or "").startswith("XX") else "every"
+    return "one"
+
+
+def role(modes: set[str], zygosity: str | None, chrom: str | None, pos: int | None = None,
+         sex: str | None = None) -> tuple[str, str]:
     """What carrying this genotype means given the inheritance.
 
     Returns ('carrier' | 'affected' | 'possible' | 'unknown', why)."""
@@ -305,6 +325,17 @@ def role(modes: set[str], zygosity: str | None, chrom: str | None) -> tuple[str,
     core = modes - {"DG", "MF", "SP"}
     if not core:
         return "unknown", "How this condition is inherited is not recorded"
+    state = copy_state(chrom, pos, zygosity, sex)
+    if state in ("mt", "mt_part"):
+        return "unknown", ("Mitochondrial DNA doesn't come in pairs: what a variant means depends on how much of it "
+                           "carries the variant, which a standard variant call doesn't measure well")
+    if state == "every" and core & (inh.RECESSIVE | inh.X_LINKED):
+        return "affected", "X-linked gene: every copy you have carries the variant, whether that is one or two"
+    if state == "one" and zygosity == "het" and chrom == "X" and (sex or "").startswith("XY") \
+            and copy_state(chrom, pos, "hom", sex) == "only":
+        return "unknown", "The call shows two versions, but there is a single X chromosome here, so it needs checking"
+    if state == "only" and zygosity == "hom" and core & (inh.RECESSIVE | inh.X_LINKED):
+        return "affected", f"A single {chrom} chromosome: the one copy you have carries the variant"
     if zygosity == "hom" and core & (inh.RECESSIVE | inh.X_LINKED):
         return "affected", "Two copies of a variant in a recessive gene: both copies of the gene are affected"
     if chrom == "X" and zygosity == "hemi" and core & inh.X_LINKED:

@@ -230,7 +230,7 @@
   aside ul { list-style: none; margin: 0; padding: 0; }
   @media (min-width: 640px) and (max-width: 1239px) { aside ul { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; } }
   aside li { padding: 9px 0; border-top: 1px solid var(--border); }
-  aside li p { margin: 2px 0; color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+  aside li p { margin: 2px 0; color: var(--muted); overflow-wrap: anywhere; }
   aside .row { gap: 8px; }
   .notes { margin-top: 14px; }
   .notes p { margin: 0 0 8px; max-width: 110ch; }

@@ -143,7 +143,8 @@
   h4 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
   .statement { margin: 0; font-size: 0.92rem; overflow-wrap: anywhere; }
   .why { margin: 0; }
-  .grades { display: flex; gap: 14px; flex-wrap: wrap; }
+  .grades { display: flex; gap: 6px 14px; flex-wrap: wrap; }
+  .grades .pill { margin-left: 6px; }
   .foot { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: auto; padding-top: 4px; }
   .srcs { display: flex; gap: 8px; flex-wrap: wrap; flex: 1 1 auto; min-width: 0; }
   .srcs a, .srcs span { overflow-wrap: anywhere; }

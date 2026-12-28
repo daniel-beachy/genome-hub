@@ -153,6 +153,8 @@ Every release also runs **self-checks**: consistency rules over its own tables (
 
 **Risk in absolute numbers.** Where it can be traced to sources, a polygenic score also shows "≈ X in 100 people with your score vs Y in 100 typical". The typical risk and any per-SD effect come from `src/wgs/knowledge/data/baseline_risk.toml`, a hand-curated table where every row carries its source URL, PubMed id and the exact quoted sentence; `wgs audit` confirms each quote is still on its page. Otherwise the card says "not established" and why ([ADR-018](docs/DECISIONS.md)).
 
+The dashboard also bundles the [Archivo](https://github.com/Omnibus-Type/Archivo) typeface (SIL OFL 1.1), icon shapes from [Lucide](https://lucide.dev) (ISC), and the GRCh37 chromosome lengths and bands from [Ensembl](https://grch37.rest.ensembl.org) (no restrictions).
+
 AlphaMissense and REVEL are licensed for non-commercial use, which this personal project is. The downloaded files stay in `wgs-data/knowledge/` and are never committed to the repo.
 
 ## Opening the dashboard (any machine, nothing to install)

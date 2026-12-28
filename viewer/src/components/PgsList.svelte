@@ -145,35 +145,34 @@
     {/each}
   </div>
   {#if featured && other.length}
-    <button class="link small" onclick={() => (browse = !browse)}>{browse ? 'Show featured only' : `Browse ${other.length} more trait${other.length > 1 ? 's' : ''} →`}</button>
+    <button class="link small" onclick={() => (browse = !browse)}>{browse ? 'Show featured only' : `Browse ${other.length} more trait${other.length > 1 ? 's' : ''}`}</button>
   {/if}
 {/if}
 
 <style>
-  .list { display: flex; flex-direction: column; gap: 6px; }
-  .score { border: 1px solid var(--border); border-radius: 10px; background: var(--panel-2, var(--panel)); }
-  .score.dim { opacity: 0.6; }
-  .head { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: minmax(160px, 1.3fr) 2fr 150px; gap: 14px; align-items: center; width: 100%; padding: 9px 12px; }
+  .score { border-top: 1px solid var(--border); }
+  .score:last-child { border-bottom: 1px solid var(--border); }
+  .score.dim strong { color: var(--muted); }
+  .head { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: minmax(160px, 1.3fr) 2fr 150px; gap: 14px; align-items: center; width: 100%; padding: 12px 2px; }
+  .head:hover .name strong { color: var(--accent); }
   .head:focus-visible { outline: 2px solid var(--accent); border-radius: 10px; }
   .pills { justify-self: end; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
   @media (max-width: 700px) { .head { grid-template-columns: 1fr; } .pills { justify-self: start; flex-direction: row; } }
   .track { position: relative; height: 8px; border-radius: 4px; margin: 4px 0 3px;
-    background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 30%, transparent), var(--chip) 30%, var(--chip) 70%, color-mix(in srgb, var(--warn) 40%, transparent)); }
+    background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 30%, transparent), var(--chip) 30%, var(--chip) 70%, color-mix(in srgb, var(--accent) 30%, transparent)); }
   .mid { position: absolute; left: 50%; top: -2px; width: 1px; height: 12px; background: var(--faint); }
   .range { position: absolute; top: 0; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--text) 22%, transparent); }
   .tick { position: absolute; top: -1px; width: 2px; height: 10px; margin-left: -1px; background: var(--faint); }
-  .mark { position: absolute; top: -4px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: var(--text); box-shadow: 0 0 0 2px var(--panel); }
-  .detail { padding: 0 12px 10px; border-top: 1px dashed var(--border); }
+  .mark { position: absolute; top: -4px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: var(--mark); box-shadow: 0 0 0 2px var(--panel); }
+  .detail { padding: 2px 16px 14px; background: var(--panel-2); border-radius: 6px; margin-bottom: 12px; }
   .detail p { margin: 8px 0; }
   .detail ul { margin: 4px 0; padding-left: 18px; }
   .studies { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
-  .chip { background: var(--chip); border-radius: 999px; padding: 1px 9px; }
-  .scores { width: 100%; border-collapse: collapse; margin-top: 6px; }
-  .scores th { text-align: left; font-weight: 600; color: var(--faint); padding: 4px 6px; border-bottom: 1px solid var(--border); }
-  .scores td { padding: 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  .chip { background: var(--chip); border-radius: 4px; padding: 1px 9px; }
+  .scores { margin-top: 6px; }
   .srow { cursor: pointer; }
   .srow:hover { background: color-mix(in srgb, var(--chip) 60%, transparent); }
-  .srow.off { opacity: 0.6; }
+  .srow.off { color: var(--muted); }
   .sdetail { padding: 2px 4px 6px; }
   @media (max-width: 700px) { .scores, .scores tbody, .scores tr, .scores td { display: block; } .scores thead { display: none; } .scores td { border: 0; padding: 2px 6px; } .srow { border-bottom: 1px solid var(--border); padding: 4px 0; } }
   .link { background: none; border: 0; padding: 6px 0; color: var(--accent); }

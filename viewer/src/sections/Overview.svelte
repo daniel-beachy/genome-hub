@@ -4,7 +4,7 @@
   import { compact, dateTime, int } from '../lib/format';
   import { SECTION_DEFS } from '../lib/sections';
   import { go } from '../lib/router.svelte';
-  import { getReveal, setReveal } from '../lib/reveal';
+  import { reveal, setReveal } from '../lib/reveal.svelte';
   import { OVERALL_PILL } from '../lib/evidence';
   import { loadMarks, byGrade, type Mark } from '../lib/marks';
   import { CHROMOSOMES, bandAt } from '../lib/cytobands';
@@ -32,13 +32,12 @@
       .catch(() => { if (mine === run) status = 'failed'; });
   });
 
-  let reveal = $state(getReveal());
   let section = $state('');
   let chrom = $state('');
   let showAll = $state(false);
   let panel = $state<HTMLElement>();
   const title = (id: string) => SECTION_DEFS.find((s) => s.id === id)?.title ?? id;
-  const open = $derived(marks.filter((k) => reveal || !k.sensitive));
+  const open = $derived(marks.filter((k) => reveal.on || !k.sensitive));
   const nHidden = $derived(marks.filter((k) => k.sensitive).length);
   const sections = $derived(['pgx', 'health', 'carrier', 'traits'].map((id) => [id, open.filter((k) => k.section === id).length] as const).filter(([, n]) => n));
   const drawn = $derived(open.filter((k) => !section || k.section === section));
@@ -54,7 +53,6 @@
     if (chrom && panel && panel.getBoundingClientRect().top > innerHeight - 160)
       requestAnimationFrame(() => panel!.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
   }
-  function toggleReveal() { reveal = !reveal; setReveal(reveal); }
   const length = (c: string) => (c === 'XY' ? 0 : Math.round((CHROMOSOMES.find((x) => x.name === c)?.length ?? 0) / 1e6));
 
   /** What this release holds for a section, from the manifest's row counts. */
@@ -121,8 +119,8 @@
 
       <div class="notes small">
         {#if nHidden}
-          <p class="hide"><Icon name={reveal ? 'unlock' : 'lock'} /> <span>{reveal ? `${nHidden} findings about serious conditions are on the map.` : `${nHidden} findings about serious conditions are left off the map until you choose to look.`} None is a diagnosis.</span>
-            <button onclick={toggleReveal}>{reveal ? 'Hide them again' : 'Put them on the map'}</button></p>
+          <p class="hide"><Icon name={reveal.on ? 'unlock' : 'lock'} /> <span>{reveal.on ? `${nHidden} findings about serious conditions are on the map.` : `${nHidden} findings about serious conditions are left off the map until you choose to look.`} None is a diagnosis.</span>
+            <button onclick={() => setReveal(!reveal.on)}>{reveal.on ? 'Hide them again' : 'Put them on the map'}</button></p>
         {/if}
         <p class="faint">Where a mark covers one copy, it is always drawn on the left: which of the two carries it is usually not known. Polygenic scores, HLA types and ancestry have no single place, so they are only in their sections.{#if mito}{' '}{mito} finding{mito > 1 ? 's are' : ' is'} in the mitochondrial DNA, a separate small ring that is not drawn.{/if}
           The bands are the pattern a lab sees after Giemsa staining, the same for everyone. This is a learning tool, not a medical test or diagnosis.</p>

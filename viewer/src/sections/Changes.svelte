@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getReveal, setReveal } from '../lib/reveal';
+  import { reveal, setReveal } from '../lib/reveal.svelte';
   // "What changed": each release stores a diff against the one before it (src/wgs/diff.py).
   // This shows why your results moved: a knowledge source updated, the evidence model changed, or your data did.
   import type { Index, Manifest, ReleaseEntry } from '../lib/data';
@@ -16,7 +16,6 @@
   const releases = $derived(index.releases.filter((r) => r.sample === m.sample));
   let pickedId = $state('');
   const picked = $derived(releases.find((r) => r.id === (pickedId || m.id)) ?? releases[0]);
-  let revealed = $state(getReveal());
 
   const load = $derived(picked ? loadManifest(picked).then(async (mm) => ({ mm, ch: await loadDoc<any>(mm, 'changes'), k: await loadDoc<any>(mm, 'knowledge') })) : Promise.resolve(null));
 
@@ -28,7 +27,7 @@
   const cls = (c: string | null) => (c ? CLASS_LABEL[c] ?? c : 'not in ClinVar');
   const fmt = (f: string, v: any) => (v == null ? 'none' : f === 'clinvar_stars' ? `${v}★` : f === 'category' ? cls(v) : f === 'section' ? SECTION[v] ?? v : String(v));
   const where = (r: any) => r.rsid ?? `${r.chrom}:${r.pos}`;
-  const masked = (r: any) => r.sensitive && !revealed;
+  const masked = (r: any) => r.sensitive && !reveal.on;
   let showReworded = $state(false);
 
   // Why a change happened (diff.why): the knowledge sources it rests on that moved, or the grading rules; neither
@@ -120,7 +119,7 @@
         {#if ch.claims.added.length || ch.claims.removed.length || ch.claims.changed.length}
           <Card title="Your findings" subtitle="Graded claims that were added, removed or regraded. Wording-only updates (new condition names, updated submission counts) are folded away below.">
             {#if [...ch.claims.added, ...ch.claims.removed, ...ch.claims.changed].some((r: any) => r.sensitive)}
-              <p class="small sens">🔒 Some changes involve sensitive findings and are masked. <button onclick={() => { revealed = !revealed; setReveal(revealed); }}>{revealed ? 'Hide' : 'Reveal'}</button></p>
+              <p class="small sens">🔒 Some changes involve sensitive findings and are masked. <button onclick={() => setReveal(!reveal.on)}>{reveal.on ? 'Hide' : 'Reveal'}</button></p>
             {/if}
             <table class="small">
               <thead><tr><th></th><th>Finding</th><th>Section</th><th>What changed</th><th>Now</th></tr></thead>

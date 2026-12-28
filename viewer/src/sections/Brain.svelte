@@ -5,22 +5,20 @@
   import type { SectionDef } from '../lib/sections';
   import { query, useRelease, type Row } from '../lib/db';
   import { go } from '../lib/router.svelte';
-  import { sectionFor } from '../lib/learn';
   import { OVERALL_PILL, consequenceLabel, aaShort, pct, parseSources } from '../lib/evidence';
   import Card from '../components/Card.svelte';
+  import PageHead from '../components/PageHead.svelte';
   import Explain from '../components/Explain.svelte';
   import Term from '../components/Term.svelte';
   import PgsList from '../components/PgsList.svelte';
   import NotHere from '../components/NotHere.svelte';
   import { hasPart } from '../lib/parts';
-  import Icon from '../components/Icon.svelte';
 
   let { m, def, sex }: { m: Manifest; def: SectionDef; sex?: string } = $props();
   let brain = $state<Row[]>([]);
   let loaded = $state(false);
   let showAll = $state(false);
   let open = $state<string | null>(null);
-  const learnSlug = $derived(def.learn ? sectionFor(def.learn) : undefined);
 
   $effect(() => {
     (async () => {
@@ -38,10 +36,7 @@
 </script>
 
 <div class="grid">
-  <div class="banner small"><span class="bi"><Icon name={def.icon} /></span>
-    <div><strong>{def.title}</strong> — {def.blurb}</div>
-    {#if learnSlug}<button onclick={() => go('learn', learnSlug)}><Icon name="book" /> Background</button>{/if}
-  </div>
+  <PageHead {def}>{def.blurb}</PageHead>
 
   <Explain title="Read this first: what these scores can and cannot say" learn="Polygenic scores">
     <p>Scores for brain-related conditions and for things like educational attainment are among the most debated in genetics. They are shown because you asked to see everything, with these caveats:</p>
@@ -104,9 +99,6 @@
 </div>
 
 <style>
-  .banner { display: flex; gap: 14px; align-items: center; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 12px 16px; }
-  .banner > div { flex: 1; }
-  .bi { font-size: 1.8rem; }
   .link { background: none; border: 0; padding: 4px 0; color: var(--accent); }
   tbody tr:not(.detail) { cursor: pointer; }
   .detail ul { margin: 4px 0; padding-left: 18px; }

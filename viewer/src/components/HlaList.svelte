@@ -27,7 +27,7 @@
 {:else if !rows.length}
   <p class="muted small">No HLA types in this release (they come from T1K on the aligned reads).</p>
 {:else}
-  <div class="list">
+  <div class="rules">
     {#each rows as r (r.association_id)}
       {@const d = r.kind === 'rule_out' && r.notable ? ['Rules it out (mostly)', 'pass'] : DIR[r.direction] ?? ['', '']}
       <div class="item" class:dim={!r.notable}>
@@ -46,12 +46,12 @@
 {/if}
 
 <style>
-  .list { display: grid; gap: 10px; }
-  .item { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--panel-2, var(--panel)); }
-  .item.dim { opacity: 0.7; }
+  .item.dim > .head strong, .item.dim > p { color: var(--muted); }
   .head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
-  .pills { margin-left: auto; display: flex; gap: 6px; }
+  .head strong { font-size: 1.05rem; }
+  .pills { margin-left: auto; display: flex; gap: 10px; }
   p { margin: 6px 0; }
-  blockquote { margin: 6px 0 6px 4px; padding-left: 10px; border-left: 2px solid var(--border); font-style: italic; color: var(--muted, var(--faint)); font-size: 0.9rem; }
+  .rules + p { margin-top: 10px; }
+  blockquote { margin: 6px 0; padding-left: 12px; border-left: 2px solid var(--border); font-style: italic; color: var(--muted); font-size: 0.9rem; }
   .cite { font-style: normal; white-space: nowrap; }
 </style>

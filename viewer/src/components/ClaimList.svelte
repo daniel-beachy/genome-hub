@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { getReveal, setReveal } from '../lib/reveal';
   // Graded claims for one dashboard section, each showing what is claimed, how strong the evidence is,
   // how confident your genotype call is, and the sources behind it. Sensitive findings stay hidden until revealed.
   import type { Manifest } from '../lib/data';
@@ -8,6 +7,10 @@
   import { OVERALL_PILL, CALL_PILL, RECOUNT, CLASS_PILL, CLASS_LABEL, stars, STAR_WORD, pct, parseSources, consequenceLabel, aaShort, ROLE, INH } from '../lib/evidence';
   import Term from './Term.svelte';
   import AskAI from './AskAI.svelte';
+  import Icon from './Icon.svelte';
+  import Locus from './Locus.svelte';
+  import SensitiveNote from './SensitiveNote.svelte';
+  import { isHidden, revealOne } from '../lib/reveal.svelte';
   import { claimItem } from '../lib/askai';
 
   let { m, section, intro = '', groups = [], empty = 'No graded findings for this section in this release.', filters = true, limit = 0, onrows }:
@@ -19,8 +22,6 @@
   let cat = $state('');
   let level = $state('');
   let open = $state<string | null>(null);
-  let revealAll = $state(getReveal());
-  let revealed = $state<Set<string>>(new Set());
 
   const RANK = "CASE overall WHEN 'Strong' THEN 0 WHEN 'Moderate' THEN 1 WHEN 'Limited' THEN 2 ELSE 3 END";
   $effect(() => {
@@ -43,13 +44,14 @@
   const shown = $derived(rows.filter((r) => (!cat || r.category_label === cat) && (!level || r.overall === level)));
   const counts = $derived(Object.fromEntries(['Strong', 'Moderate', 'Limited', 'Not callable'].map((l) => [l, rows.filter((r) => r.overall === l).length])));
   const nSensitive = $derived(rows.filter((r) => r.sensitive).length);
-  const hidden = (r: Row) => r.sensitive && !revealAll && !revealed.has(r.claim_id);
-  function reveal(r: Row) { revealed = new Set([...revealed, r.claim_id]); }
-  function toggleAll() { revealAll = !revealAll; setReveal(revealAll); }
+  const hidden = (r: Row) => isHidden(r.sensitive, `claims:${r.claim_id}`);
+  const masked = $derived(shown.filter(hidden));
+  const open_ = $derived(shown.filter((r) => !hidden(r)));
+  const toggle = (r: Row) => (open = open === r.claim_id ? null : r.claim_id);
   const json = (s: string | null | undefined, d: any = []) => { try { return s ? JSON.parse(s) : d; } catch { return d; } };
   let allLabs = $state(false);
   let showAll = $state(false);
-  const visible = $derived(limit && !showAll ? shown.slice(0, limit) : shown);
+  const visible = $derived(limit && !showAll ? open_.slice(0, limit) : open_);
   const copiesWord = (r: Row) => (r.zygosity === 'hom' ? (r.chrom === 'X' || r.chrom === 'Y' || r.chrom === 'MT' ? 'your only copy' : 'both copies') : 'one copy');
 </script>
 
@@ -73,30 +75,32 @@
   </div>
   {/if}
   {#if nSensitive}
-    <div class="sensitive small">
-      <span>🔒 {nSensitive} finding{nSensitive > 1 ? 's' : ''} here relate{nSensitive > 1 ? '' : 's'} to serious conditions and {nSensitive > 1 ? 'are' : 'is'} hidden until you choose to look. Most such findings in healthy people turn out to be carrier status, low-penetrance, or misclassified — and none is a diagnosis.</span>
-      <button onclick={toggleAll}>{revealAll ? 'Hide again' : 'Reveal all'}</button>
-    </div>
+    <SensitiveNote>
+      {nSensitive} finding{nSensitive > 1 ? 's' : ''} here relate{nSensitive > 1 ? '' : 's'} to serious conditions and {nSensitive > 1 ? 'are' : 'is'} hidden until you choose to look. Most such findings in healthy people turn out to be carrier status, low-penetrance, or misclassified — and none is a diagnosis.
+      {#snippet more()}
+        {#if masked.length > 1 || (masked.length && masked.length < nSensitive)}
+          <div class="ones"><span class="muted">Or reveal one at a time:</span>
+            {#each masked as r, i (r.claim_id)}<button onclick={() => revealOne(`claims:${r.claim_id}`)} aria-label={`Reveal hidden finding ${i + 1}, graded ${r.overall}`}>{i + 1} <span class="pill {OVERALL_PILL[r.overall]}">{r.overall}</span></button>{/each}</div>
+        {/if}
+      {/snippet}
+    </SensitiveNote>
   {/if}
-  <div class="tablewrap">
-    <table class="small">
+  {#if visible.length}
+    <table class="small claims">
       <thead><tr><th>Gene / variant</th><th>What the evidence says</th><th>You carry</th><th><Term t="Evidence grade" label="Evidence" /></th><th><Term t="Call confidence" label="Your call" /></th><th>Overall</th></tr></thead>
       <tbody>
         {#each visible as r (r.claim_id)}
-          {#if hidden(r)}
-            <tr class="masked"><td colspan="6"><button class="link" onclick={() => reveal(r)}>🔒 Sensitive finding — click to reveal</button></td></tr>
-          {:else}
-            <tr class:open={open === r.claim_id} onclick={() => (open = open === r.claim_id ? null : r.claim_id)}>
-              <td><strong>{r.gene ?? r.subject}</strong><div class="mono faint">{r.rsid ?? (r.chrom ? `${r.chrom}:${r.pos}` : r.subject !== r.gene ? r.subject : r.kind)}</div></td>
-              <td><span class="pill {CLASS_PILL[r.category] ?? ''}">{r.category_label}</span>{#if r.category !== 'predicted'} <span class="stars" title={STAR_WORD[r.clinvar_stars]}>{stars(r.clinvar_stars)}</span>{/if}
+            <tr class="claim" class:open={open === r.claim_id} onclick={() => toggle(r)}>
+              <td class="g"><button class="gene" aria-expanded={open === r.claim_id} onclick={(e) => { e.stopPropagation(); toggle(r); }}><Icon name="right" size="0.95em" /><strong>{r.gene ?? r.subject}</strong></button><div class="mono faint at">{r.rsid ?? (r.chrom ? `${r.chrom}:${r.pos}` : r.subject !== r.gene ? r.subject : r.kind)}</div></td>
+              <td class="w"><span class="pill {CLASS_PILL[r.category] ?? ''}">{r.category_label}</span>{#if r.category !== 'predicted'} <span class="stars" title={STAR_WORD[r.clinvar_stars]}>{stars(r.clinvar_stars)}</span>{/if}
                 {#if r.acmg_sf}<span class="pill acmg" title="On the ACMG secondary-findings list: genes where a finding is medically actionable">ACMG SF</span>{/if}
                 <div class="cond">{r.conditions || 'No condition named'}</div></td>
-              <td><span class="mono">{r.genotype}</span><div class="faint">{copiesWord(r)}</div>
+              <td class="c"><span class="mono">{r.genotype}</span><div class="faint">{copiesWord(r)}</div>
                 {#if r.role && ROLE[r.role] && r.section !== 'pgx' && r.section !== 'traits'}<span class="pill {ROLE[r.role][1]}" title={r.role_reason ?? ''}>{ROLE[r.role][0]}</span>{/if}
                 {#if r.alt_is_major}<span class="pill" title="The reference genome carries the rarer allele here; the listed 'variant' is what most people have. See Reference genome in the primer.">majority allele</span>{/if}</td>
-              <td><span class="pill {OVERALL_PILL[r.evidence_level]}">{r.evidence_level}</span></td>
-              <td><span class="pill {CALL_PILL[r.call_level]}">{r.call_level}</span>{#if r.recount_status && RECOUNT[r.recount_status]}<span class="rc {RECOUNT[r.recount_status].pill}" title={RECOUNT[r.recount_status].title}>{RECOUNT[r.recount_status].icon} reads</span>{/if}</td>
-              <td><span class="pill {OVERALL_PILL[r.overall]}">{r.overall}</span></td>
+              <td class="e" data-label="Evidence"><span class="pill {OVERALL_PILL[r.evidence_level]}">{r.evidence_level}</span></td>
+              <td class="y" data-label="Your call"><span class="pill {CALL_PILL[r.call_level]}">{r.call_level}</span>{#if r.recount_status && RECOUNT[r.recount_status]}<span class="rc {RECOUNT[r.recount_status].pill}" title={RECOUNT[r.recount_status].title}>{RECOUNT[r.recount_status].icon} reads</span>{/if}</td>
+              <td class="o" data-label="Overall"><span class="pill {OVERALL_PILL[r.overall]}">{r.overall}</span></td>
             </tr>
             {#if open === r.claim_id}
               <tr class="detail"><td colspan="6">
@@ -150,6 +154,7 @@
                   <div><div class="faint">Why this evidence grade</div><ul>{#each r.evidence_reasons ?? [] as x}<li>{x}</li>{/each}</ul></div>
                   <div><div class="faint">Why this call confidence</div><ul>{#each r.call_reasons ?? [] as x}<li>{x}</li>{/each}</ul></div>
                   {#if r.chrom}<div><div class="faint">About the variant</div><ul>
+                    {#if r.pos}<li><Locus chrom={r.chrom} pos={r.pos} /></li>{/if}
                     <li>{consequenceLabel(r.consequence)}{r.aa_change ? ` (${aaShort(r.aa_change)})` : ''}{r.impact ? ` · ${r.impact.toLowerCase()} impact` : ''}{r.transcript ? ` · on ${r.refseq ?? r.transcript} (${r.transcript_basis ?? 'transcript'})` : ''}</li>
                     {#if r.inheritance}<li>Inheritance: {r.inheritance.split('/').map((x: string) => INH[x] ?? x).join(', ')}{r.inheritance_basis === 'gene' ? ' (from the gene’s known diseases)' : ''}{r.gene_validity ? ` · gene–disease link: ${r.gene_validity}` : ''}</li>{/if}
                     <li>Frequency: {r.af_1kg != null ? `${pct(r.af_1kg)} of chromosomes (1000 Genomes)` : 'not in 1000 Genomes'}{r.gnomad_popmax_af != null ? ` · up to ${pct(r.gnomad_popmax_af)} in a gnomAD population` : ''}{#if r.gnomad_filtered}{' · '}<span class="gnflag"><Term t="gnomAD flag" label="gnomAD flagged this site" /></span> (not used for the grade){/if}</li>
@@ -172,16 +177,15 @@
                   {/each}
                   <span class="spacer"></span>
                   <AskAI {m} item={() => claimItem(r)} />
-                  {#if r.chrom}<button onclick={() => go('variants', r.rsid ?? `${r.chrom}:${r.pos}`)}>🔎 Open in variant explorer</button>{/if}
+                  {#if r.chrom}<button onclick={() => go('variants', r.rsid ?? `${r.chrom}:${r.pos}`)}><Icon name="search" /> Open in variant explorer</button>{/if}
                 </div>
               </td></tr>
             {/if}
-          {/if}
         {/each}
       </tbody>
     </table>
-  </div>
-  {#if visible.length < shown.length}<button class="more" onclick={() => (showAll = true)}>Show all {shown.length} (sorted strongest first) ↓</button>{/if}
+  {/if}
+  {#if visible.length < open_.length}<button class="more" onclick={() => (showAll = true)}>Show all {open_.length} (sorted strongest first)</button>{/if}
 {/if}
 
 <style>
@@ -189,21 +193,26 @@
   .summary { margin: 6px 0 10px; }
   .chip { display: inline-flex; gap: 6px; align-items: center; padding: 3px 10px; }
   .chip.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
-  .sensitive { display: flex; gap: 12px; align-items: center; background: color-mix(in srgb, var(--warn) 9%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; }
-  .tablewrap { overflow-x: auto; }
-  tbody tr:not(.detail):not(.masked) { cursor: pointer; }
-  tbody tr:not(.detail):not(.masked):hover { background: var(--panel-2); }
-  tr.open { background: color-mix(in srgb, var(--accent) 10%, transparent); }
-  tr.detail td { background: var(--panel-2); padding: 12px 16px; }
+  .ones { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+  .ones button { padding: 2px 9px; display: inline-flex; gap: 7px; align-items: center; background: var(--panel); }
+  .claim { cursor: pointer; }
+  .claim:hover { background: var(--panel-2); }
+  .claim > td { padding-block: 10px; }
+  .claim .g { padding-left: 2px; white-space: nowrap; }
+  .gene { background: none; border: 0; padding: 0; display: inline-flex; align-items: center; gap: 4px; font-size: 1rem; white-space: normal; text-align: left; }
+  .gene :global(svg) { color: var(--faint); transition: transform 0.12s; }
+  .gene[aria-expanded='true'] :global(svg) { transform: rotate(90deg); color: var(--accent); }
+  .at { padding-left: 1.3rem; overflow-wrap: anywhere; white-space: normal; }
+  tr.open { background: var(--panel-2); }
+  tr.open > td { border-bottom-color: transparent; }
+  tr.detail > td { background: var(--panel-2); padding: 4px 16px 16px 1.6rem; }
   tr.detail ul { margin: 4px 0 8px; padding-left: 18px; }
-  .statement { font-size: 0.95rem; max-width: 90ch; }
-  .cond { max-width: 52ch; color: var(--muted); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
-  .stars { color: var(--warn); letter-spacing: 1px; font-size: 0.8rem; }
-  .masked td { color: var(--muted); font-style: italic; }
-  .link { background: none; border: 0; padding: 0; color: var(--accent); }
+  .statement { font-size: 1rem; max-width: 90ch; }
+  .cond { max-width: 60ch; margin-top: 2px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
+  .stars { color: var(--stain-4); letter-spacing: 1px; font-size: 0.8rem; }
   .warn { color: var(--warn); }
-  .conds { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; margin: 4px 0 8px; }
-  .condcard { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; background: var(--panel); }
+  .conds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 0 28px; margin: 4px 0 8px; }
+  .condcard { border-top: 1px solid var(--border); padding: 8px 0; }
   .condcard p { margin: 4px 0; }
   .callout { border-left: 3px solid var(--accent); padding: 4px 10px; margin: 8px 0; background: color-mix(in srgb, var(--accent) 6%, transparent); }
   .callout p { margin: 4px 0; }
@@ -217,4 +226,17 @@
   .rc.warn, .rc.partial { color: var(--warn); }
   .rc.fail { color: var(--bad); }
   .pill.acmg { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  /* On a phone each finding is a block: gene and overall grade, then what is said, then the two grades behind it */
+  @media (max-width: 700px) {
+    .claims, .claims > tbody { display: block; overflow: visible; }
+    .claims > thead { display: none; }
+    .claim { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+    .claim > td { border: 0; padding: 0; }
+    .claim .g { padding: 0; } .claim .o { order: -1; justify-self: end; } .claim .g { order: -2; }
+    .claim .w, .claim .c { grid-column: 1 / -1; }
+    .claim .c { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+    .claim .e::before, .claim .y::before { content: attr(data-label); display: block; color: var(--faint); font-size: 0.8rem; }
+    tr.open { border-bottom-color: transparent; }
+    tr.detail, tr.detail > td { display: block; } tr.detail > td { padding: 4px 12px 14px; }
+  }
 </style>

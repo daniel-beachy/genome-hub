@@ -4,9 +4,10 @@
 //   node viewer/scripts/check-pages.mjs DATA [--full] [--shots DIR] [--widths 1440,375] [--themes dark,light]
 //
 // DATA is a releases folder (the unpacked demo, or one from scripts/made_up_release.py). With --full, every part of
-// every page must be there and nothing may be listed as missing.
+// every page must be there and nothing may be listed as missing, and Highlights, Health and Carrier must name no gene
+// with a hidden finding until it is revealed, and every one of them after.
 import { createRequire } from 'node:module';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { createServer } from 'vite';
@@ -22,7 +23,7 @@ process.env.WGS_RELEASES = resolve(args[0]);
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = fileURLToPath(new URL('..', import.meta.url));
 const src = (f) => readFileSync(`${root}/src/lib/${f}`, 'utf8');
-const pages = [...src('sections.ts').matchAll(/\{ id: '(\w+)', title: '([^']+)'/g)].map((x) => x[1]).filter((p) => p !== 'findings');
+const pages = [...src('sections.ts').matchAll(/\{ id: '(\w+)', title: '([^']+)'/g)].map((x) => x[1]).filter((p) => p !== 'findings' || existsSync(resolve(args[0], 'findings.json')));
 const parts = [...src('parts.ts').matchAll(/\{ id: '\w+', page: '(\w+)', title: '([^']+)'/g)].map((x) => [x[1], x[2]]);
 // Parts whose heading on the page is worded differently.
 const HEADING = { 'How the genome compares': 'How your genome compares', 'Coverage': 'Coverage: how many',
@@ -76,6 +77,51 @@ async function open({ width, theme, id }) {
   if (shots) await page.screenshot({ path: `${shots}/${id}-${width}-${theme}.png`, fullPage: true });
   await ctx.close();
 }
+// Every made-up gene with a hidden finding, and the page that has it. Only the list of all the genes checked, and what
+// it says when you pick one, may name them, and then it must say the same of each.
+const HIDDEN = { health: ['FAKEACT', 'FAKECNV', 'FAKEPHASE', 'FAKEPRED', 'FAKEREP'], carrier: ['FAKECAR', 'FAKEPHASE'],
+  highlights: ['FAKEACT', 'FAKECNV', 'FAKEREP', 'FAKECAR'] };
+async function hiding(id) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const bad = (what) => problems.push(`${id}, hidden findings: ${what}`);
+  await page.goto(`${base}#/${id}`);
+  await page.waitForFunction(() => { const t = document.querySelector('main')?.innerText ?? ''; return t.length > 200 && !/Loading/.test(t); });
+  await page.waitForTimeout(800);
+  // everything in the page, tooltips and labels too, with every fold open
+  const all = () => page.evaluate(async () => {
+    const main = document.querySelector('main');
+    for (const d of main.querySelectorAll('details')) d.open = true;
+    for (const b of main.querySelectorAll('button')) if (/^\s*show all/i.test(b.textContent)) b.click();
+    await new Promise((r) => setTimeout(r, 100));
+    const copy = main.cloneNode(true);
+    for (const e of copy.querySelectorAll('[data-gene-list]')) e.remove();
+    return copy.innerHTML;
+  });
+  const before = await all();
+  for (const g of HIDDEN[id]) if (before.includes(g)) bad(`names ${g} before it is revealed`);
+  if (id === 'health') {
+    const said = new Map();
+    for (const b of await page.locator('[data-gene-list] button.gene').all()) {
+      const gene = (await b.textContent()).trim();
+      await b.click();
+      const text = (await page.locator('.pick').innerText()).replaceAll(gene, 'GENE');
+      said.set(gene, `${await b.getAttribute('class')} | ${text}`);
+      await b.click();
+    }
+    if (new Set(said.values()).size !== 1) bad(`the gene list tells genes apart: ${JSON.stringify([...said])}`);
+  }
+  await page.getByRole('button', { name: 'Reveal all' }).first().click();
+  await page.waitForTimeout(300);
+  const after = await all();
+  for (const g of HIDDEN[id]) if (!after.includes(g)) bad(`${g} is still missing after "Reveal all"`);
+  if (id === 'health' && !(await page.locator('[data-gene-list] button.gene.flag').count())) bad('no gene is marked reportable after "Reveal all"');
+  await page.getByRole('button', { name: 'Hide again' }).first().click();
+  await page.waitForTimeout(300);
+  const again = await all();
+  for (const g of HIDDEN[id]) if (again.includes(g)) bad(`still names ${g} after "Hide again"`);
+  await page.close();
+}
+if (full) await Promise.all(Object.keys(HIDDEN).map((id) => hiding(id).catch((e) => problems.push(`${id}, hidden findings: ${e.message.split('\n')[0]}`))));
 await Promise.all([1, 2, 3, 4].map(async () => { while (jobs.length) await open(jobs.shift()); }));
 await browser.close();
 await server.close();

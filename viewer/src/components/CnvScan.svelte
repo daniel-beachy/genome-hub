@@ -4,6 +4,9 @@
   import type { Manifest } from '../lib/data';
   import { query, useRelease, type Row } from '../lib/db';
   import { OVERALL_PILL } from '../lib/evidence';
+  import { isHidden } from '../lib/reveal.svelte';
+  import SensitiveNote from './SensitiveNote.svelte';
+  import Icon from './Icon.svelte';
 
   let { m }: { m: Manifest } = $props();
   let genes = $state<Row[]>([]);
@@ -29,22 +32,28 @@
   const exons = $derived(genes.reduce((a, g) => a + (g.exons ?? 0), 0));
   const skipped = $derived(genes.reduce((a, g) => a + (g.extreme_gc_exons ?? 0) + (g.low_mappability_exons ?? 0), 0));
   const found = $derived(events.filter((e) => String(e.status).startsWith('possible') || e.status === 'long_depth_signal'));
+  // A possible deletion or duplication is a sensitive finding (stages/special.py): count it, but don't name its gene.
+  const serious = (e: Row) => found.includes(e);
+  const shown = $derived(events.filter((e) => !isHidden(serious(e), `cnv_events:${e.event_id}`)));
   const list = (x: any) => (Array.isArray(x) ? x : x ? Array.from(x) : []);
   const gn = (e: Row) => { try { return e.gnomad ? JSON.parse(e.gnomad) : null; } catch { return null; } };
 </script>
 
 {#if loaded && genes.length}
-  <div class="summary">
-    <div class="verdict {found.length ? 'warn' : 'good'}">{found.length ? '!' : '✓'}</div>
+  <div class="verdict scan" class:look={found.length > 0}>
+    <Icon name={found.length ? 'warn' : 'ok'} size="2rem" />
     <div>
-      <p><strong>Deletions and duplications:</strong> {genes.length} genes, {exons.toLocaleString()} exons scanned. {#if found.length}<strong>{found.length}</strong> need a closer look (below).{:else}No deletion or duplication of any exon was found by both methods.{/if}</p>
+      <p><strong>Deletions and duplications:</strong> {genes.length} genes, {exons.toLocaleString()} exons scanned. {#if found.length}<strong>{found.length}</strong> need{found.length === 1 ? 's' : ''} a closer look (below).{:else}No deletion or duplication of any exon was found by both methods.{/if}</p>
       <p class="small faint">{skipped} exons couldn’t be judged by read depth (very GC-rich or GC-poor, or too similar to another part of the genome), so a change there would be missed. Two methods must agree: reads that span the change’s edges (Delly) and a drop in read depth after correcting for GC content. Single-genome depth is noisy, so depth alone is never reported as a finding.</p>
     </div>
   </div>
-  {#if events.length}
-    <details class="small"><summary>{events.length} candidate{events.length === 1 ? '' : 's'} looked at and set aside or flagged</summary>
+  {#if found.length}
+    <SensitiveNote>{found.length} possible deletion{found.length === 1 ? '' : 's'} or duplication{found.length === 1 ? '' : 's'} in these genes {found.length === 1 ? 'is' : 'are'} hidden until you choose to look. None is a diagnosis: each needs a clinical test to confirm it.</SensitiveNote>
+  {/if}
+  {#if shown.length}
+    <details class="small" open={found.length > 0}><summary>{shown.length} candidate{shown.length === 1 ? '' : 's'} looked at and set aside or flagged</summary>
       <table class="t"><thead><tr><th>Where</th><th>Type</th><th>Result</th><th>Evidence</th></tr></thead><tbody>
-        {#each events as e (e.event_id)}
+        {#each shown as e (e.event_id)}
           {@const st = STATUS[e.status] ?? [e.status, '', '']}
           {@const g = gn(e)}
           <tr><td><strong>{list(e.genes).join(', ')}</strong><div class="faint mono">{e.chrom}:{Number(e.start).toLocaleString()}–{Number(e.end).toLocaleString()} ({(e.end - e.start + 1).toLocaleString()} bp)</div></td>
@@ -58,12 +67,7 @@
 {/if}
 
 <style>
-  .summary { display: flex; gap: 14px; align-items: center; margin: 12px 0 6px; }
-  .summary p { margin: 2px 0; }
-  .verdict { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 1.3rem; font-weight: 700; }
-  .verdict.good { color: var(--good); background: color-mix(in srgb, var(--good) 16%, transparent); }
-  .verdict.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 16%, transparent); }
-  .t { width: 100%; border-collapse: collapse; margin-top: 6px; }
-  .t th { text-align: left; color: var(--faint); font-weight: 600; padding: 4px 6px; border-bottom: 1px solid var(--border); }
-  .t td { padding: 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  .scan { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
+  summary { cursor: pointer; color: var(--accent); }
+  .t { margin-top: 6px; }
 </style>

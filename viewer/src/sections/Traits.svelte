@@ -2,9 +2,8 @@
   // Traits: well-replicated single variants first (easy to check against yourself), then polygenic scores.
   import type { Manifest } from '../lib/data';
   import type { SectionDef } from '../lib/sections';
-  import { go } from '../lib/router.svelte';
-  import { sectionFor } from '../lib/learn';
   import Card from '../components/Card.svelte';
+  import PageHead from '../components/PageHead.svelte';
   import Explain from '../components/Explain.svelte';
   import Term from '../components/Term.svelte';
   import TraitSnps from '../components/TraitSnps.svelte';
@@ -12,17 +11,12 @@
   import BloodGroup from '../components/BloodGroup.svelte';
   import NotHere from '../components/NotHere.svelte';
   import { hasPart } from '../lib/parts';
-  import Icon from '../components/Icon.svelte';
 
   let { m, def, sex }: { m: Manifest; def: SectionDef; sex?: string } = $props();
-  const learnSlug = $derived(def.learn ? sectionFor(def.learn) : undefined);
 </script>
 
 <div class="grid">
-  <div class="banner small"><span class="bi"><Icon name={def.icon} /></span>
-    <div><strong>{def.title}</strong> — {def.blurb}</div>
-    {#if learnSlug}<button onclick={() => go('learn', learnSlug)}><Icon name="book" /> Background</button>{/if}
-  </div>
+  <PageHead {def}>{def.blurb}</PageHead>
 
   <Explain title="How to read this page (start here)" learn="Polygenic scores">
     <p>Most traits are shaped by thousands of variants plus environment, so genetics gives a <em>tendency</em>, not an answer. This page has two kinds of result:</p>
@@ -60,7 +54,4 @@
 </div>
 
 <style>
-  .banner { display: flex; gap: 14px; align-items: center; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 12px 16px; }
-  .banner > div { flex: 1; }
-  .bi { font-size: 1.8rem; }
 </style>

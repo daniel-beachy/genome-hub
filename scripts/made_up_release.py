@@ -850,6 +850,39 @@ NEEDS_MORE = {
 }
 
 
+def findings() -> dict:
+    """Claude's findings, which sit beside the releases (`wgs findings`)."""
+    cite = {"t": "cite", "ref": "highlights:h5"}
+    text = {"t": "t", "v": "A made-up point about a made-up gene. "}
+    return {
+        "author": "Made-up author",
+        "written": "2026-01-01",
+        "checked_against": RID,
+        "stale": True,
+        "problems": ["A made-up problem"],
+        "blocks": [
+            {"type": "h", "text": "Health and care"},
+            {"type": "p", "segments": [text]},
+            {"type": "ul", "items": [[{"t": "b", "v": "First. "}, text, cite], [text, {"t": "cite", "ref": "claims:gone"}]]},
+            {"type": "h", "text": "Findings log"},
+            {"type": "p", "segments": [{"t": "i", "v": "Made-up entry"}]},
+        ],
+        "citations": [
+            {
+                "ref": "highlights:h5",
+                "found": True,
+                "changed": True,
+                "page": "highlights",
+                "table": "highlights",
+                "key": "h5",
+                "title": "FAKEDRUG",
+                "overall": "Moderate",
+            },
+            {"ref": "claims:gone", "found": False},
+        ],
+    }
+
+
 def write(out: Path, sex: str = "XY", bare: bool = False) -> Path:
     (out / "objects").mkdir(parents=True, exist_ok=True)
     (out / RID).mkdir(exist_ok=True)
@@ -887,6 +920,8 @@ def write(out: Path, sex: str = "XY", bare: bool = False) -> Path:
         ],
     }
     (out / "index.json").write_text(json.dumps(index))
+    if not bare:
+        (out / "findings.json").write_text(json.dumps(findings()))
     return out
 
 

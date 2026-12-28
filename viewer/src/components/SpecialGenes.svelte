@@ -30,10 +30,10 @@
 {:else if !rows.length}
   <p class="muted small">Not checked in this release (needs the aligned reads and <code>pixi install -e special</code>).</p>
 {:else}
-  <div class="genes">
+  <div class="rules">
     {#each rows as r (r.gene)}
       {@const st = STATUS[r.status] ?? [r.status, '']}
-      <div class="gene">
+      <div>
         <div class="head"><strong>{r.gene}</strong> <span class="faint small">{r.condition}</span>
           <span class="pills"><span class="pill {st[1]}">{st[0]}</span><span class="pill {OVERALL_PILL[r.overall]}" title="Overall: the weaker of evidence and call">{r.overall}</span></span></div>
         <p>{r.statement}.</p>
@@ -50,11 +50,10 @@
 {/if}
 
 <style>
-  .genes { display: grid; gap: 10px; }
-  .gene { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--panel-2, var(--panel)); }
   .head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
-  .pills { margin-left: auto; display: flex; gap: 6px; }
+  .head strong { font-size: 1.05rem; }
+  .pills { margin-left: auto; display: flex; gap: 10px; }
   p { margin: 6px 0; }
-  .callout { background: color-mix(in srgb, var(--warn) 9%, transparent); border-radius: 8px; padding: 6px 10px; }
+  .callout { border-left: 3px solid var(--warn); padding: 2px 10px; }
   ul { margin: 4px 0; padding-left: 18px; }
 </style>

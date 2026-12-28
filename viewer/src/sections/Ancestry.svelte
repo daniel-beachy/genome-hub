@@ -6,18 +6,15 @@
   import { loadDoc } from '../lib/data';
   import type { SectionDef } from '../lib/sections';
   import { query, useRelease, type Row } from '../lib/db';
-  import { go } from '../lib/router.svelte';
-  import { sectionFor } from '../lib/learn';
   import { OVERALL_PILL, CALL_PILL } from '../lib/evidence';
   import Card from '../components/Card.svelte';
+  import PageHead from '../components/PageHead.svelte';
   import Explain from '../components/Explain.svelte';
   import Term from '../components/Term.svelte';
   import NotHere from '../components/NotHere.svelte';
   import { hasPart } from '../lib/parts';
-  import Icon from '../components/Icon.svelte';
 
   let { m, def }: { m: Manifest; def: SectionDef; sex?: string } = $props();
-  const learnSlug = $derived(def.learn ? sectionFor(def.learn) : undefined);
 
   let comps = $state<Row[]>([]);
   let pops = $state<Row[]>([]);
@@ -82,10 +79,7 @@
 </script>
 
 <div class="grid">
-  <div class="banner small"><span class="bi"><Icon name={def.icon} /></span>
-    <div><strong>{def.title}</strong> — {def.blurb}</div>
-    {#if learnSlug}<button onclick={() => go('learn', learnSlug)}><Icon name="book" /> Background</button>{/if}
-  </div>
+  <PageHead {def}>{def.blurb}</PageHead>
 
   <Explain title="Read this first: what genetic ancestry can and cannot say">
     <ul>
@@ -215,9 +209,6 @@
   /* Dark is the app default; light steps of the same hues under [data-theme='light']. */
   .grid { --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #008300; --s7: #9085e9; }
   :global([data-theme='light']) .grid { --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; --s6: #008300; --s7: #6250d6; }
-  .banner { display: flex; gap: 14px; align-items: center; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 12px 16px; }
-  .banner > div { flex: 1; }
-  .bi { font-size: 1.8rem; }
   .stack { display: flex; gap: 2px; height: 18px; border-radius: 4px; overflow: hidden; margin: 6px 0; }
   .stack span { display: block; height: 100%; }
   .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 4px 0 8px; }

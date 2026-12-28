@@ -5,6 +5,7 @@
   import type { Manifest } from '../lib/data';
   import Card from '../components/Card.svelte';
   import ClaimList from '../components/ClaimList.svelte';
+  import Icon from '../components/Icon.svelte';
   let { def, status, m }: { def: SectionDef; status?: { status: string; detail: string; note: string }; m?: Manifest } = $props();
   const CLAIM_INTRO: Record<string, string> = {
     health: 'Your variants that ClinVar links to a disease or risk, graded by how strong that link is and how confidently your genotype was called. Most are risk factors with small effects; pathogenic entries are rarer and deserve clinical confirmation.',
@@ -28,8 +29,8 @@
 
 {#if early && m}
   <div class="grid">
-    <div class="banner small"><span class="bi">{def.icon}</span><div><strong>{def.title}</strong> — {def.blurb}<br /><span class="faint">Early view: graded ClinVar findings. The full section arrives in step {def.step}{def.evidence ? `, built on ${def.evidence}` : ''}</span></div>
-      {#if learnSlug}<button onclick={() => go('learn', learnSlug)}>📖 Background</button>{/if}</div>
+    <div class="banner small"><span class="bi"><Icon name={def.icon} /></span><div><strong>{def.title}</strong> — {def.blurb}<br /><span class="faint">Early view: graded ClinVar findings. The full section arrives in step {def.step}{def.evidence ? `, built on ${def.evidence}` : ''}</span></div>
+      {#if learnSlug}<button onclick={() => go('learn', learnSlug)}><Icon name="book" /> Background</button>{/if}</div>
     <Card title="Graded findings" subtitle="From ClinVar, joined to your variants locally. Click a row for the reasons and sources.">
       <ClaimList {m} section={def.module!} intro={CLAIM_INTRO[def.module!]} />
     </Card>
@@ -37,7 +38,7 @@
 {:else}
 <Card>
   <div class="up">
-    <div class="icon">{def.icon}</div>
+    <div class="icon"><Icon name={def.icon} /></div>
     <h2>{def.title}</h2>
     <p class="lead">{def.blurb}</p>
     {#if def.evidence}<p class="small"><strong>Evidence it will rest on:</strong> <span class="muted">{def.evidence}</span></p>{/if}
@@ -53,7 +54,7 @@
         {#if status?.note}<p class="faint">{status.note}</p>{/if}
       </div>
     {/if}
-    {#if learnSlug}<button onclick={() => go('learn', learnSlug)}>📖 Read the background{def.ready ? '' : ' while you wait'}</button>{/if}
+    {#if learnSlug}<button onclick={() => go('learn', learnSlug)}><Icon name="book" /> Read the background{def.ready ? '' : ' while you wait'}</button>{/if}
   </div>
 </Card>
 {/if}

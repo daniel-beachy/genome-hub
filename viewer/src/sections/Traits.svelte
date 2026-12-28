@@ -10,15 +10,16 @@
   import TraitSnps from '../components/TraitSnps.svelte';
   import PgsList from '../components/PgsList.svelte';
   import BloodGroup from '../components/BloodGroup.svelte';
+  import Icon from '../components/Icon.svelte';
 
   let { m, def, sex }: { m: Manifest; def: SectionDef; sex?: string } = $props();
   const learnSlug = $derived(def.learn ? sectionFor(def.learn) : undefined);
 </script>
 
 <div class="grid">
-  <div class="banner small"><span class="bi">{def.icon}</span>
+  <div class="banner small"><span class="bi"><Icon name={def.icon} /></span>
     <div><strong>{def.title}</strong> — {def.blurb}</div>
-    {#if learnSlug}<button onclick={() => go('learn', learnSlug)}>📖 Background</button>{/if}
+    {#if learnSlug}<button onclick={() => go('learn', learnSlug)}><Icon name="book" /> Background</button>{/if}
   </div>
 
   <Explain title="How to read this page (start here)" learn="Polygenic scores">

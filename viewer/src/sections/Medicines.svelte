@@ -14,6 +14,7 @@
   import Explain from '../components/Explain.svelte';
   import PhasePairs from '../components/PhasePairs.svelte';
   import Term from '../components/Term.svelte';
+  import Icon from '../components/Icon.svelte';
 
   let { m, def }: { m: Manifest; def: SectionDef } = $props();
 
@@ -128,9 +129,9 @@
 </script>
 
 <div class="grid">
-  <div class="banner small"><span class="bi">{def.icon}</span>
+  <div class="banner small"><span class="bi"><Icon name={def.icon} /></span>
     <div><strong>{def.title}</strong> — how your versions of the drug-processing genes change the way your body handles common medicines, and what the published prescribing guidelines say for someone with your genes.</div>
-    {#if learnSlug}<button onclick={() => go('learn', learnSlug)}>📖 Background</button>{/if}
+    {#if learnSlug}<button onclick={() => go('learn', learnSlug)}><Icon name="book" /> Background</button>{/if}
   </div>
 
   <Explain title="How to read this page (start here)" learn="Pharmacogenomics">

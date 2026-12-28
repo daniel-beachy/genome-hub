@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@duckdb/duckdb-wasm": "1.33.1-dev57.0",
+    "@fontsource-variable/archivo": "^6.0.1",
     "apache-arrow": "^17.0.0",
     "marked": "^18.1.0",
     "mermaid": "^12.1.0"

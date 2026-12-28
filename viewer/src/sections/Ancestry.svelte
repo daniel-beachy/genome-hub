@@ -12,6 +12,7 @@
   import Card from '../components/Card.svelte';
   import Explain from '../components/Explain.svelte';
   import Term from '../components/Term.svelte';
+  import Icon from '../components/Icon.svelte';
 
   let { m, def }: { m: Manifest; def: SectionDef; sex?: string } = $props();
   const learnSlug = $derived(def.learn ? sectionFor(def.learn) : undefined);
@@ -79,9 +80,9 @@
 </script>
 
 <div class="grid">
-  <div class="banner small"><span class="bi">{def.icon}</span>
+  <div class="banner small"><span class="bi"><Icon name={def.icon} /></span>
     <div><strong>{def.title}</strong> — {def.blurb}</div>
-    {#if learnSlug}<button onclick={() => go('learn', learnSlug)}>📖 Background</button>{/if}
+    {#if learnSlug}<button onclick={() => go('learn', learnSlug)}><Icon name="book" /> Background</button>{/if}
   </div>
 
   <Explain title="Read this first: what genetic ancestry can and cannot say">

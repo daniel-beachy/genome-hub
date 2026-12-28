@@ -31,6 +31,7 @@
   let releaseId = $state<string>('');
   let m = $state<Manifest | null>(null);
   let error = $state('');
+  let none = $state(false); // no results at all, as opposed to a file that failed to load
   let sections = $state<any[]>([]);
   let qc = $state<any>(null);
   const sex = $derived<string | undefined>(qc?.inferred_sex?.call ?? undefined);
@@ -40,7 +41,7 @@
   const gaps = $derived(!!m && SECTION_DEFS.some((s) => !hasPage(s.id, m!) || missingParts(s.id, m!, qc).length));
 
   loadIndex().then((i) => { index = i; releaseId = i.latest ?? i.releases[0]?.id; })
-    .catch((e) => (error = `Could not find any analysis results (${e}). Run the pipeline, then reopen the dashboard.`));
+    .catch((e) => { none = /^Error: 404/.test(String(e)); error = none ? `Could not find any analysis results (${e}). Run the pipeline, then reopen the dashboard.` : String(e); });
 
   $effect(() => {
     const entry = index?.releases.find((r) => r.id === releaseId);
@@ -112,7 +113,9 @@
 
 <main id="main" tabindex="-1">
   {#if error}
-    <div class="card"><h2>No data yet</h2><p>{error}</p><p class="small muted">The dashboard looks for <code>wgs-data/releases/index.json</code> next to (or above) the launcher.</p></div>
+    {#if !none}<div class="card"><h2>This didn’t load</h2><p>The results are there, but a file didn’t arrive. That is usually the connection.</p>
+      <button class="primary" onclick={() => location.reload()}>Try again</button><p class="small faint err">{error}</p></div>
+    {:else}<div class="card"><h2>No data yet</h2><p>{error}</p><p class="small muted">The dashboard looks for <code>wgs-data/releases/index.json</code> next to (or above) the launcher.</p></div>{/if}
   {:else if !m}
     <p class="muted">Loading your genome…</p>
   {:else if missing}<Missing {m} {qc} status={sections} focus={route.tab === 'missing' ? '' : def.id} />
@@ -164,6 +167,7 @@
   .demo { display: flex; gap: 10px; align-items: baseline; max-width: 1240px; margin: 0 auto 18px; padding: 8px 12px; border: 1px solid var(--border);
     border-left: 3px solid var(--mark); border-radius: 0 6px 6px 0; background: var(--panel); }
   .demo strong { flex: none; }
+  .err { margin: 14px 0 0; overflow-wrap: anywhere; }
   .skip { position: absolute; left: -999px; z-index: 40; background: var(--panel); padding: 8px 12px; }
   .skip:focus { left: 8px; top: 8px; }
   @media (max-width: 900px) {

@@ -24,7 +24,13 @@ export interface Manifest {
 export const DATA = new URL('./data/', document.baseURI).href;
 
 async function getJSON<T>(rel: string): Promise<T> {
-  const r = await fetch(DATA + rel, { cache: 'no-cache' });
+  let r: Response | undefined;
+  // A busy web host or a dropped connection is worth a second and third try; a missing file isn't.
+  for (let i = 0; ; i++) {
+    r = await fetch(DATA + rel, { cache: 'no-cache' }).catch((e) => { if (i >= 2) throw e; return undefined; });
+    if (r && (r.status < 500 || i >= 2)) break;
+    await new Promise((done) => setTimeout(done, 400 * (i + 1)));
+  }
   if (!r.ok) throw new Error(`${r.status} ${r.statusText} for data/${rel}`);
   return r.json() as Promise<T>;
 }
@@ -36,7 +42,12 @@ const docCache = new Map<string, Promise<any>>();
 export function loadDoc<T = any>(m: Manifest, name: string): Promise<T | null> {
   const ref = m.documents[name];
   if (!ref) return Promise.resolve(null);
-  if (!docCache.has(ref.path)) docCache.set(ref.path, getJSON(ref.path));
+  if (!docCache.has(ref.path)) {
+    const doc = getJSON<T>(ref.path);
+    docCache.set(ref.path, doc);
+    doc.catch(() => docCache.delete(ref.path)); // ask again next time, rather than remembering the failure
+    return doc;
+  }
   return docCache.get(ref.path)!;
 }
 

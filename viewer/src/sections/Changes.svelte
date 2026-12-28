@@ -148,7 +148,7 @@
             <thead><tr><th>Source</th><th>Before</th><th>After</th></tr></thead>
             <tbody>
               {#each Object.entries(ch.knowledge as Record<string, [string, string]>) as [src, [a, b]]}
-                <tr><td>{data.k?.sources?.[src]?.title ?? src}</td><td class="mono">{a ?? 'not used'}</td><td class="mono">{b ?? 'removed'}</td></tr>
+                <tr><td>{data.k?.sources?.[src]?.title ?? src}</td><td class="mono date">{a ?? 'not used'}</td><td class="mono date">{b ?? 'removed'}</td></tr>
               {:else}<tr><td colspan="3" class="muted">No knowledge source changed version.</td></tr>{/each}
               {#if ch.evidence_model}<tr><td>Evidence model (grading rules)</td><td class="mono">v{ch.evidence_model[0] ?? '?'}</td><td class="mono">v{ch.evidence_model[1]}</td></tr>{/if}
             </tbody>
@@ -248,6 +248,7 @@
   .wd { margin-top: 4px; }
   .why { margin-top: 4px; font-size: 0.92em; color: var(--muted); }
   .reclass { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px 32px; align-items: start; }
+  .date { white-space: nowrap; }
   .tall { max-height: 460px; overflow: auto; }
   .also { margin-top: 12px; }
   @media (max-width: 700px) {

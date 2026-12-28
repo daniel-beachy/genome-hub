@@ -24,6 +24,8 @@
     if (/^https?:/.test(href)) return `<a href="${href}" target="_blank" rel="noreferrer">${text}</a>`;
     return text;
   };
+  // Each table scrolls inside its own box, so a wide one keeps readable columns on a phone.
+  renderer.table = function (t) { return `<div class="tw">${marked.Renderer.prototype.table.call(this, t)}</div>`; };
   const html = marked.parse(PRIMER, { renderer, async: false }) as string;
 
   $effect(() => {
@@ -55,7 +57,8 @@
         darkMode: t === 'dark', background: c('--bg'), primaryColor: c('--stain-0'), primaryTextColor: c('--text'), primaryBorderColor: c('--stain-3'),
         secondaryColor: c('--panel-2'), tertiaryColor: c('--panel-2'), lineColor: c('--faint'), textColor: c('--text'), edgeLabelBackground: c('--bg'), fontSize: '15px' } });
       blocks.forEach((b) => { b.removeAttribute('data-processed'); if (b.dataset.src) b.innerHTML = b.dataset.src; else b.dataset.src = b.innerHTML; });
-      mermaid.run({ nodes: Array.from(blocks) });
+      // never shrunk below two thirds: a wide one scrolls in its own box instead of turning unreadable
+      mermaid.run({ nodes: Array.from(blocks) }).then(() => el.querySelectorAll<SVGElement>('pre.mermaid svg').forEach((g) => { g.style.minWidth = `${parseFloat(g.style.maxWidth) * 0.67 || 0}px`; }));
     });
   });
 </script>
@@ -85,8 +88,10 @@
   .prose :global(h2) { margin-top: 2.2em; padding-top: 0.9em; border-top: 1px solid var(--border); font-size: 1.5rem; scroll-margin-top: 8px; }
   .prose :global(h3) { margin-top: 1.8em; font-size: 1.15rem; scroll-margin-top: 16px; }
   .prose :global(hr) { display: none; }
+  .prose :global(p:has(> img)) { overflow-x: auto; }
   .prose :global(img) { max-width: 100%; height: auto; border-radius: 8px; }
-  .prose :global(table) { margin: 14px 0; font-size: 0.9rem; display: block; overflow-x: auto; }
+  .prose :global(.tw) { margin: 14px 0; overflow-x: auto; }
+  .prose :global(table) { font-size: 0.9rem; display: table; max-width: none; }
   .prose :global(pre) { background: var(--code); padding: 12px 14px; border-radius: 6px; overflow-x: auto; font-size: 0.82rem; line-height: 1.4; }
   .prose :global(pre code) { background: none; padding: 0; }
   .prose :global(pre.mermaid) { background: transparent; text-align: center; padding: 6px 0; }
@@ -94,6 +99,11 @@
   .prose :global(blockquote p:last-child) { margin-bottom: 0; }
   .prose :global(li) { margin: 4px 0; }
   .prose :global(li::marker) { color: var(--faint); }
+  @media (max-width: 700px) {
+    .prose :global(img) { max-width: none; width: 660px; }
+    .prose :global(table:has(th:nth-child(4))) { min-width: 680px; }
+    .prose :global(td code) { overflow-wrap: anywhere; }
+  }
   @media (max-width: 1100px) {
     .layout { grid-template-columns: minmax(0, 1fr); gap: 18px; }
     .toc { order: 0; position: static; max-height: none; border: 1px solid var(--border); border-radius: 6px; padding: 8px 4px; }

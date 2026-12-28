@@ -193,14 +193,24 @@ def per_sd(pgs_id: str, path: Path = TABLE) -> list[dict]:
     return [r for r in table(path).get("per_sd", []) if r.get("pgs_id") == pgs_id]
 
 
+# The PGS Catalog's broad ancestry names that fit each 1000 Genomes group you can be compared with. A cohort counts
+# only when every name on it fits: mixed cohorts ("Multi-ancestry (including European)") and unreported ones don't.
+CATALOG_ANCESTRY = {
+    "EUR": {"european"},
+    "AFR": {"african unspecified", "sub-saharan african", "african american or afro-caribbean"},
+    "EAS": {"east asian"},
+    "SAS": {"south asian"},
+    "AMR": {"hispanic or latin american"},
+}
+
+
 def _ancestry_ok(e: dict, compared_with: str | None) -> bool:
-    anc = (e.get("ancestry") or "").lower()
-    if (compared_with or "").upper() == "EUR":
-        return "european" in anc and "," not in anc
-    return True
+    names = {x.strip().lower() for x in (e.get("ancestry") or "").split(",")}
+    return names <= CATALOG_ANCESTRY.get((compared_with or "").upper(), set())
 
 
-def eligible_auroc(evals: list[dict], compared_with: str | None, traits: list[str | None]) -> list[dict]:
+def eligible_auroc(evals: list[dict], compared_with: str | None, traits: list[str | None],
+                   any_ancestry: bool = False) -> list[dict]:
     out = []
     for e in evals:
         auc, lo, hi = _num(e.get("auroc"))
@@ -210,7 +220,7 @@ def eligible_auroc(evals: list[dict], compared_with: str | None, traits: list[st
             continue
         if not same_outcome(e.get("trait_reported"), traits):
             continue
-        if not _ancestry_ok(e, compared_with):
+        if not any_ancestry and not _ancestry_ok(e, compared_with):
             continue
         out.append({**e, "_auc": auc, "_lo": lo, "_hi": hi})
     # independent first, then the largest sample
@@ -293,7 +303,13 @@ def estimate(*, pgs_id: str, trait_id: str | None, labels: list[str | None], z: 
                            "ci": [r.get("ci_low"), r.get("ci_high")], "ppm_id": r.get("ppm_id"),
                            "covariates": r.get("adjusted_for"), "cohort": r.get("cohort"), "url": r["url"],
                            "source": r["source"], "pmid": r.get("pmid"), "quote": r.get("quote")}}
-    if not aucs and all_sds and not sds:
+    elsewhere = [] if aucs else eligible_auroc(evals, compared_with, labels, any_ancestry=True)
+    if elsewhere and not sds:
+        tested = "; ".join(sorted({e.get("ancestry") or "not reported" for e in elsewhere}))
+        why = (f"the studies that could give it tested the score in people of a different ancestry than the reference "
+               f"group you are compared with ({tested}), and scores are usually less accurate outside the ancestry "
+               f"they were tested in")
+    elif not aucs and all_sds and not sds:
         why = ("no published AUROC fits, and the per-standard-deviation effect on file can't be used because "
                + "; ".join(sorted({per_sd_problem(r, evals, compared_with) or "" for r in all_sds})))
     elif not aucs and not sds:

@@ -41,6 +41,21 @@ def test_components_noise_floor_and_nearest_group():
     assert next(r for r in pops if r["code"] == "EUR3")["loo_recall"] > 0.9
 
 
+def test_a_main_group_with_only_mixed_reference_people_is_graded():
+    rng = np.random.default_rng(2)
+    eye = 10 * np.eye(10)
+    names = {"AMR": ["MXL", "PUR", "CLM", "PEL"]}   # as in the real panel, all of them are in ADMIXED
+    groups = {(s, p): eye[i] + 0.2 * k * eye[7] for i, s in enumerate(ancestry.SOURCES)
+              for k, p in enumerate(names.get(s, [s + "1"]))}
+    ref, me = _panel(rng, groups), eye[ancestry.SOURCES.index("AMR")]
+    rows, cal = ancestry.components(ref, me)
+    amr = next(r for r in ancestry.grade_components(rows, 60_000) if r["superpop"] == "AMR")
+    assert cal["loo_own_share"]["AMR"] is None and amr["share"] > 0.9 and amr["detected"]
+    assert amr["overall"] == "Moderate" and "mixed" in amr["evidence_reasons"][0]
+    pops, near = ancestry.nearest(ref, me, "AMR")
+    assert near["group"] and len(pops) == 4 and len(ancestry.zoom_pcs(ref, "AMR")) == 2
+
+
 def test_grades():
     rows = ancestry.grade_components([
         {"superpop": "EUR", "share": 0.9, "noise_floor": 0.05, "detected": True, "reference_own_share": 0.98},

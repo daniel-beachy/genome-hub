@@ -52,7 +52,7 @@
 </script>
 
 <div class="grid">
-  <PageHead {def}>The results most worth knowing about, gathered from every section. Nothing here is new: each card is a result another section already graded, picked by a fixed rule, with its grade unchanged.</PageHead>
+  <PageHead {def}>The results most worth knowing about, gathered from every section. Nothing here is new: each one is a result another section already graded, picked by a fixed rule, with its grade unchanged.</PageHead>
 
   {#if !loaded}
     <p class="muted small">Loading highlights…</p>

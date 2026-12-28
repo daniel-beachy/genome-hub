@@ -15,7 +15,7 @@
 <style>
   .sensitive { display: flex; gap: 12px; align-items: center; background: var(--chip); border-radius: 6px; padding: 10px 14px; margin: 0 0 12px; }
   .sensitive > :global(svg) { color: var(--accent); }
-  .sensitive > div { flex: 1; min-width: 0; max-width: 100ch; }
-  .sensitive > button { flex: none; }
-  @media (max-width: 600px) { .sensitive { flex-wrap: wrap; } .sensitive > div { flex-basis: 70%; } }
+  .sensitive > div { flex: 0 1 100ch; min-width: 0; }
+  .sensitive > button { flex: none; margin-left: auto; }
+  @media (max-width: 600px) { .sensitive { flex-wrap: wrap; } .sensitive > :global(svg) { position: absolute; align-self: flex-start; } .sensitive > div { flex-basis: 100%; text-indent: 2.2em; } .sensitive > div > :global(*) { text-indent: 0; } }
 </style>

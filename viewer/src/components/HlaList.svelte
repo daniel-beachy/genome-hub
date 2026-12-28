@@ -52,6 +52,7 @@
   .pills { margin-left: auto; display: flex; gap: 10px; }
   p { margin: 6px 0; }
   .rules + p { margin-top: 10px; }
+  .small .pill { margin-left: 6px; }
   blockquote { margin: 6px 0; padding-left: 12px; border-left: 2px solid var(--border); font-style: italic; color: var(--muted); font-size: 0.9rem; }
   .cite { font-style: normal; white-space: nowrap; }
 </style>

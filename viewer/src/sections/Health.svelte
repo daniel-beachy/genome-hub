@@ -52,10 +52,10 @@
   const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
   const ledger = $derived([
     ['actionable', genes.length, 'actionable genes checked'],
-    ['single', (counts.monogenic ?? 0) + (counts.compound ?? 0), 'single-gene findings'],
-    ['predicted', counts.predicted ?? 0, 'computer predictions'],
+    ['single', (counts.monogenic ?? 0) + (counts.compound ?? 0), 'single-gene finding(s)'],
+    ['predicted', counts.predicted ?? 0, 'computer prediction(s)'],
     ['disagree', counts.uncertain ?? 0, 'where labs disagree'],
-    ['risk', counts.risk ?? 0, 'risk factors'],
+    ['risk', counts.risk ?? 0, 'risk factor(s)'],
   ] as [string, number, string][]);
 </script>
 
@@ -76,7 +76,7 @@
 
   {#if Object.keys(counts).length}
     <div class="ledger" role="group" aria-label="On this page">
-      {#each ledger as [id, n, what]}{#if id !== 'actionable' || hasAcmg}<button onclick={() => jump(id)}><b>{n}</b>{what}</button>{/if}{/each}
+      {#each ledger as [id, n, what]}{#if id !== 'actionable' || hasAcmg}<button onclick={() => jump(id)}><b>{n}</b>{what.replace('(s)', n === 1 ? '' : 's')}</button>{/if}{/each}
     </div>
   {/if}
 

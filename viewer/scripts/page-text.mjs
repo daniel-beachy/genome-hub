@@ -17,10 +17,10 @@ if (args[0] === '--diff') {
   const [a, b] = [args[1], args[2]].map((f) => JSON.parse(readFileSync(f, 'utf8')));
   let gone = 0;
   for (const id of Object.keys(a)) {
-    const now = new Set(b[id].text);
-    // text that only moved into a longer or shorter run of text is still there
-    const all = b[id].text.join(' ').toLowerCase();
-    const lost = a[id].text.filter((t) => !now.has(t) && !all.includes(t.toLowerCase()));
+    // only words count, not arrows, emoji or capitals; text that moved into a longer run of text is still there
+    const words = (t) => ` ${t.toLowerCase().replace(/[^\p{L}\p{N}%]+/gu, ' ').trim()} `;
+    const all = b[id].text.map(words).join('|');
+    const lost = a[id].text.filter((t) => !all.includes(words(t)));
     gone += lost.length;
     console.log(`\n== ${id}: ${a[id].text.length} pieces before, ${b[id].text.length} after, ${lost.length} gone`);
     for (const t of lost) console.log(`  - ${t}`);

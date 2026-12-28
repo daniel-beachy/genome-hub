@@ -92,7 +92,7 @@
   .cite { display: inline; padding: 1px 7px; margin: 0 1px; border-radius: 4px; font-size: 0.85em; line-height: 1.5;
     background: var(--chip); border: 1px solid var(--border); color: var(--text); white-space: normal; text-align: left; }
   .cite:hover { border-color: var(--accent); }
-  .cite .pill { font-size: 0.78rem; margin-left: 4px; }
+  .cite .pill { font-size: 0.78rem; margin-left: 7px; }
   .cite.changed { border-color: var(--warn); }
   .cite.missing { color: var(--warn); }
   @media (max-width: 900px) { .part { grid-template-columns: minmax(0, 1fr); } }

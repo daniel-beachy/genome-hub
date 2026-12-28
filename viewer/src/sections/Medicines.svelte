@@ -138,7 +138,7 @@
   const geneRow = (g: string) => genes.find((x) => x.gene === g);
   // Compact diplotype for the gauge: long allele names collapse to their bracketed short name ("…(HapB3)" -> "HapB3").
   const shortDip = (d: string | null) =>
-    !d || d.length <= 14 ? (d ?? '') : d.split('/').map((a) => /\(([^()]+)\)\s*$/.exec(a)?.[1] ?? a.slice(0, 8) + '…').join('/');
+    !d || d.length <= 14 ? (d ?? '') : d.split('/').map((a) => /\(([^()]+)\)\s*$/.exec(a)?.[1] ?? (a.length > 12 ? a.slice(0, 11) + '…' : a)).join('/');
 </script>
 
 <div class="grid">
@@ -409,6 +409,7 @@
   .untyped .gsym, .untyped .ph { color: var(--muted); }
   .gbody, .dbody { background: var(--panel-2); border-radius: 6px; padding: 6px 16px 12px; margin-bottom: 12px; }
   .gbody p { margin: 8px 0; max-width: 100ch; }
+  .gbody .row .pill { margin-left: 6px; }
   .reasons { margin: 6px 0; padding-left: 18px; color: var(--muted); }
   .note { padding: 6px 10px; border-left: 3px solid var(--accent); }
   .dhd { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; width: 100%; background: none; border: 0; border-radius: 0; padding: 9px 2px; text-align: left; }
@@ -417,5 +418,5 @@
   .src + .src { border-top: 1px solid var(--border); }
   .src p { margin: 4px 0; max-width: 100ch; }
   .rec { white-space: pre-line; }
-  @media (max-width: 700px) { .ghead, .grow { grid-template-columns: 76px minmax(0, 1fr); } .dip { display: none; } .long { display: none; } .short { display: inline; } }
+  @media (max-width: 700px) { .ghead, .grow { grid-template-columns: 76px minmax(0, 1fr); } .dip { display: none; } .dip2 { display: block; margin: 0; } .long { display: none; } .short { display: inline; } }
 </style>

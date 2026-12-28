@@ -853,6 +853,7 @@ NEEDS_MORE = {
 def findings() -> dict:
     """Claude's findings, which sit beside the releases (`wgs findings`)."""
     cite = {"t": "cite", "ref": "highlights:h5"}
+    gone = {"t": "cite", "ref": "claims:gone"}
     text = {"t": "t", "v": "A made-up point about a made-up gene. "}
     return {
         "author": "Made-up author",
@@ -863,7 +864,7 @@ def findings() -> dict:
         "blocks": [
             {"type": "h", "text": "Health and care"},
             {"type": "p", "segments": [text]},
-            {"type": "ul", "items": [[{"t": "b", "v": "First. "}, text, cite], [text, {"t": "cite", "ref": "claims:gone"}]]},
+            {"type": "ul", "items": [[{"t": "b", "v": "First. "}, text, cite], [text, gone]]},
             {"type": "h", "text": "Findings log"},
             {"type": "p", "segments": [{"t": "i", "v": "Made-up entry"}]},
         ],

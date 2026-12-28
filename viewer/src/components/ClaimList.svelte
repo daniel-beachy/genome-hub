@@ -154,7 +154,7 @@
                   <div><div class="faint">Why this evidence grade</div><ul>{#each r.evidence_reasons ?? [] as x}<li>{x}</li>{/each}</ul></div>
                   <div><div class="faint">Why this call confidence</div><ul>{#each r.call_reasons ?? [] as x}<li>{x}</li>{/each}</ul></div>
                   {#if r.chrom}<div><div class="faint">About the variant</div><ul>
-                    {#if r.pos}<li><Locus chrom={r.chrom} pos={r.pos} /></li>{/if}
+                    {#if r.pos}<li class="at-map"><Locus chrom={r.chrom} pos={r.pos} /></li>{/if}
                     <li>{consequenceLabel(r.consequence)}{r.aa_change ? ` (${aaShort(r.aa_change)})` : ''}{r.impact ? ` · ${r.impact.toLowerCase()} impact` : ''}{r.transcript ? ` · on ${r.refseq ?? r.transcript} (${r.transcript_basis ?? 'transcript'})` : ''}</li>
                     {#if r.inheritance}<li>Inheritance: {r.inheritance.split('/').map((x: string) => INH[x] ?? x).join(', ')}{r.inheritance_basis === 'gene' ? ' (from the gene’s known diseases)' : ''}{r.gene_validity ? ` · gene–disease link: ${r.gene_validity}` : ''}</li>{/if}
                     <li>Frequency: {r.af_1kg != null ? `${pct(r.af_1kg)} of chromosomes (1000 Genomes)` : 'not in 1000 Genomes'}{r.gnomad_popmax_af != null ? ` · up to ${pct(r.gnomad_popmax_af)} in a gnomAD population` : ''}{#if r.gnomad_filtered}{' · '}<span class="gnflag"><Term t="gnomAD flag" label="gnomAD flagged this site" /></span> (not used for the grade){/if}</li>
@@ -207,6 +207,7 @@
   tr.open > td { border-bottom-color: transparent; }
   tr.detail > td { background: var(--panel-2); padding: 4px 16px 16px 1.6rem; }
   tr.detail ul { margin: 4px 0 8px; padding-left: 18px; }
+  .at-map { list-style: none; margin-left: -18px; }
   .statement { font-size: 1rem; max-width: 90ch; }
   .cond { max-width: 60ch; margin-top: 2px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
   .stars { color: var(--stain-4); letter-spacing: 1px; font-size: 0.8rem; }

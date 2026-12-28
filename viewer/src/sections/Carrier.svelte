@@ -76,6 +76,7 @@
   @media (max-width: 700px) { .passing { grid-template-columns: minmax(0, 1fr); } }
   .passing p { margin: 0 0 8px; }
   .summary { display: flex; flex-wrap: wrap; gap: 12px 28px; margin-bottom: 12px; }
+  .stat { flex: 1 1 150px; }
   .n { font-size: 2.2rem; font-weight: 600; font-stretch: 112%; line-height: 1.15; }
   .partner { border-top: 1px solid var(--border); padding-top: 12px; }
   .partner strong { display: block; margin-bottom: 4px; font-size: 1rem; }

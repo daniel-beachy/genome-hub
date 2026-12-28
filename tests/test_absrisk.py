@@ -113,3 +113,21 @@ def test_per_sd_needs_matching_catalog_record():
     assert not ar.confirmed_per_sd(r, [], "EUR")
     assert ar.risk_stated(0.402, "was 40·2% (95% CI 39·2-41·3)") and ar.risk_stated(0.0072, "7.2 per 1,000")
     assert not ar.risk_stated(0.044, "1.0% for BP-I, 1.1% for BP-II, and 2.4% for subthreshold")
+
+
+@pytest.mark.parametrize(("group", "own"), [
+    ("EUR", ["European"]), ("EAS", ["East Asian"]), ("SAS", ["South Asian"]), ("AMR", ["Hispanic or Latin American"]),
+    ("AFR", ["African unspecified", "Sub-Saharan African", "African American or Afro-Caribbean",
+             "African unspecified, African American or Afro-Caribbean"])])
+def test_a_study_is_used_only_for_its_own_ancestry(tmp_path, group, own):
+    def risk(ancestry):
+        return ar.estimate(pgs_id="PGSX", trait_id="EFO_X", labels=["x disease"], z=1.0, compared_with=group, sex="XY",
+                           evals=[{"ppm_id": "P", "auroc": "0.7 [0.69,0.71]", "covariates": "Genotyping array",
+                                   "n": 100000, "cases": 5000, "independent": True, "trait_reported": "X disease",
+                                   "ancestry": ancestry}], path=tmp_path / "none.toml")
+
+    assert all(risk(a)["status"] == "ok" for a in own)
+    others = {"European", "East Asian", "South Asian", "Hispanic or Latin American", "Sub-Saharan African"} - set(own)
+    for a in [*others, "Multi-ancestry (including European)", f"{own[0]}, Oceanian", "Not reported", None]:
+        r = risk(a)
+        assert r["status"] == "not_established" and "different ancestry" in r["reason"], a

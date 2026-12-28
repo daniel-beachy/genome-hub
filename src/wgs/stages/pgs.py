@@ -788,7 +788,7 @@ def _params(ctx: Context) -> dict:
 
 
 STAGE = Stage(
-    name="pgs", version="4", title="Polygenic scores (PGS Catalog + 1000 Genomes)", fn=_pgs, inputs=_inputs,
+    name="pgs", version="5", title="Polygenic scores (PGS Catalog + 1000 Genomes)", fn=_pgs, inputs=_inputs,
     outputs=lambda ctx: [out_scores(ctx), out_traits(ctx), out_summary(ctx), out_ancestry(ctx), out_genotype_qc(ctx)],
     available=_available,
     params=_params,

@@ -421,6 +421,10 @@ def grade_components(rows: list[dict], pca_variants: int | None) -> list[dict]:
         if not r["detected"]:
             ev, why = "Limited", [f"Below the noise floor ({floor}): reference people with none of this ancestry "
                                   f"get up to this much by chance"]
+        elif r["share"] >= 0.5 and r["reference_own_share"] is None:   # AMR: every population in the panel is ADMIXED
+            ev, why = "Moderate", ["Your main group; every reference population of this group is itself recently mixed, "
+                                   "so the share says how close you are to that mix, and it can't be checked on "
+                                   "reference people of unmixed ancestry"]
         elif r["share"] >= 0.5:
             ev, why = "Strong", [f"Your main group; the method gives reference people of this group "
                                  f"{r['reference_own_share']:.0%} on average when they are left out"]
@@ -592,7 +596,7 @@ def _params(ctx: Context) -> dict:
 
 
 STAGE = Stage(
-    name="ancestry", version="3", title="Ancestry and haplogroups", fn=_ancestry, inputs=_inputs,
+    name="ancestry", version="4", title="Ancestry and haplogroups", fn=_ancestry, inputs=_inputs,
     outputs=lambda ctx: [out_components(ctx), out_populations(ctx), out_haplogroups(ctx), out_pca(ctx),
                          out_summary(ctx)],  # region_pca.parquet is optional (needs ancestry_panels)
     available=_available, params=_params,

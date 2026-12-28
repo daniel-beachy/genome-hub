@@ -18,6 +18,8 @@ Newest last. One line per event: `YYYY-MM-DD HH:MM UTC | lock, done or blocked |
 2026-12-28 16:31 UTC | lock | G5
 2026-12-28 16:37 UTC | done | G5 | Published (workflow green), all 13 public pages opened live at 375 px, none scrolls sideways. A file that fails to arrive is asked for twice more, and if it still fails the page says so with a button instead of "No data yet" (seen live once: one 503 blanked Medicines). Word explanations no longer run off the right edge, wide tables and diagrams in Learn scroll in their own box at a readable size, dates no longer break in two. Not checked: a real phone, Safari, Firefox. Known: on the live demo the count of matching variants took over 25 s from the cloud (the rows took about 9 s); the queries are the ones from before the redesign. wip-G5 is merged but could not be deleted from the cloud. Subagents: none
 2026-12-28 16:37 UTC | lock | B1
+2026-12-28 16:39 UTC | done | B1 | Merged, workflow started. Deficient and variable G6PD, positive HLA results, increased-risk MT-RNR1 and RYR1 susceptibility are now highlights; uncertain ones are not. The Overview map uses the same list, where before it also marked HLA negatives. 10 new tests, 5 fail on the old code; 236 pass. Not checked: a real PharmCAT run. wip-B1 is merged but could not be deleted from the cloud. Subagents: none
+2026-12-28 16:39 UTC | lock | B2
 
 ## For the owner
 

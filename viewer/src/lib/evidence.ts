@@ -81,9 +81,10 @@ export const CLASS_LABEL: Record<string, string> = {
   risk_factor: 'Risk factor', association: 'Association', protective: 'Protective', other: 'Other',
   predicted: 'Predicted damaging',
 };
+// Which way a small effect points isn't good or bad news in itself, so only disease and clearance words take a colour.
 export const CLASS_PILL: Record<string, string> = {
-  pathogenic: 'fail', likely_pathogenic: 'fail', conflicting: 'warn', uncertain: 'warn', risk_factor: 'partial',
-  drug_response: 'partial', association: '', protective: 'pass', benign: 'pass', likely_benign: 'pass', other: 'soon',
+  pathogenic: 'fail', likely_pathogenic: 'fail', conflicting: 'warn', uncertain: 'warn', risk_factor: '',
+  drug_response: '', association: '', protective: '', benign: 'pass', likely_benign: 'pass', other: 'soon',
   predicted: 'soon',
 };
 

@@ -22,6 +22,9 @@ which turns them violet in bands, and lay the 23 pairs out in order (a karyotype
 | Colours, type, grades, buttons, tables | `viewer/src/app.css` |
 | Menu and page frame | `viewer/src/App.svelte`; order, headings and icons in `viewer/src/lib/sections.ts` |
 | Chromosome map | `viewer/src/components/Karyogram.svelte`; band data in `lib/cytobands.ts`; what gets marked in `lib/marks.ts` |
+| Top of a page | `viewer/src/components/PageHead.svelte` |
+| One result's place on its chromosome | `viewer/src/components/Locus.svelte` |
+| Hidden findings | the note in `SensitiveNote.svelte`, the one shared setting in `lib/reveal.svelte.ts` |
 | Icons | `viewer/src/components/Icon.svelte`, shapes in `lib/icons.ts` |
 
 **Type.** One family, Archivo, a variable font with a width axis. Headings are a little wide (112 to 118%), text is
@@ -53,6 +56,27 @@ where it has 700 px, else four rows of six. Nothing may scroll sideways except a
 - Brain & mind variants are left out: some are the same variants Health hides.
 - Polygenic scores, HLA types and ancestry have no single place. The page says so.
 - A chromosome with no data in the release is a dashed outline that says "not in this release".
+
+## The result pages
+
+- **A page opens with its name and one or two sentences**, not a banner, then counts that jump down the page
+  (`.ledger`) where it has several parts.
+- **Lists are ruled, not boxed** (`.rules`). A row that opens has a real button with `aria-expanded`, and its detail sits
+  on `--panel-2`. On a phone a findings table becomes one block per finding, gene and overall grade first.
+- **Highlights** are grouped by grade. Each one with a single place shows it on a small chromosome.
+- **Medicines** puts the advice before the genes. An enzyme's speed is a place on a scale, violet when typical and pink
+  when it isn't: slow isn't bad, so no red or green.
+- **Carrier** shows how a condition is passed on with chromosome pairs, the altered copy marked.
+- Words like Risk factor, Protective and Drug response have no colour: which way a small effect points isn't good or bad
+  news. Pathogenic and Conflicting keep theirs.
+
+## Hidden findings
+
+A finding about a serious condition is counted but not named until the reader chooses to look, **anywhere on the page**:
+not in a list, a tooltip, a coloured gene, a deletion or a pair of changes. The list of actionable genes names every gene
+checked, so while anything is hidden it says the same of each, and calls none of them clear. Every part reads
+`isHidden` from `lib/reveal.svelte.ts`; never keep a copy of the setting. A new part that names a gene needs it too.
+`check-pages.mjs --full` looks for the made-up hidden genes in the whole page before and after revealing.
 
 ## Words that must stay
 
@@ -88,6 +112,9 @@ new part needs an entry there.
 **Checking for blanks:** `python scripts/made_up_release.py OUT` writes an invented release that has every table, and
 `node viewer/scripts/check-pages.mjs OUT --full` opens every page and fails on a missing part, a dash standing alone, an
 error or sideways scrolling. Run it without `--full` on the unpacked demo data. Run both after changing a page.
+
+**Checking that nothing was lost in a redesign:** `node viewer/scripts/page-text.mjs DATA OUT.json` writes down everything
+the main pages say with every row opened. Run it on the old and the new viewer, then with `--diff`.
 
 New results for Ancestry and polygenic scores would need the full pipeline and its drive, so the demo says plainly
 what isn't there rather than filling it.

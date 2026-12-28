@@ -1,9 +1,10 @@
 <script lang="ts">
   import type { SectionDef } from '../lib/sections';
-  import { sectionFor } from '../lib/learn';
   import { go } from '../lib/router.svelte';
+  import { sectionFor } from '../lib/learn';
   import type { Manifest } from '../lib/data';
   import Card from '../components/Card.svelte';
+  import PageHead from '../components/PageHead.svelte';
   import ClaimList from '../components/ClaimList.svelte';
   import Icon from '../components/Icon.svelte';
   let { def, status, m }: { def: SectionDef; status?: { status: string; detail: string; note: string }; m?: Manifest } = $props();
@@ -14,7 +15,6 @@
     traits: 'Variants ClinVar records as associated with a trait. Curated trait panels and polygenic scores arrive in Step 6; until then these are mostly Limited.',
   };
   const early = $derived(!!m?.tables.claims && def.module != null && def.module in CLAIM_INTRO);
-  const learnSlug = $derived(def.learn ? sectionFor(def.learn) : undefined);
   // detail format from the capability model: "+ extra a; extra b | - missing kind (why); kind (why)"
   const parts = $derived.by(() => {
     const out = { plus: [] as string[], missing: [] as string[] };
@@ -25,12 +25,12 @@
     }
     return out;
   });
+  const learnSlug = $derived(def.learn ? sectionFor(def.learn) : undefined);
 </script>
 
 {#if early && m}
   <div class="grid">
-    <div class="banner small"><span class="bi"><Icon name={def.icon} /></span><div><strong>{def.title}</strong> — {def.blurb}<br /><span class="faint">Early view: graded ClinVar findings. The full section arrives in step {def.step}{def.evidence ? `, built on ${def.evidence}` : ''}</span></div>
-      {#if learnSlug}<button onclick={() => go('learn', learnSlug)}><Icon name="book" /> Background</button>{/if}</div>
+    <PageHead {def}>{def.blurb}<br /><span class="faint">Early view: graded ClinVar findings. The full section arrives in step {def.step}{def.evidence ? `, built on ${def.evidence}` : ''}</span></PageHead>
     <Card title="Graded findings" subtitle="From ClinVar, joined to your variants locally. Click a row for the reasons and sources.">
       <ClaimList {m} section={def.module!} intro={CLAIM_INTRO[def.module!]} />
     </Card>
@@ -60,9 +60,6 @@
 {/if}
 
 <style>
-  .banner { display: flex; gap: 14px; align-items: center; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 12px 16px; }
-  .banner > div { flex: 1; }
-  .bi { font-size: 1.8rem; }
   .up { text-align: center; padding: 30px 10px; max-width: 720px; margin: 0 auto; }
   .icon { font-size: 3rem; }
   .lead { margin: 0 auto 1em; }

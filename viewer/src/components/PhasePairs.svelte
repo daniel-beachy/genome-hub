@@ -3,16 +3,21 @@
   // chromosome copy, on different copies, or can't link them. Method output only; no grade changes.
   import type { Manifest } from '../lib/data';
   import { query, useRelease, type Row } from '../lib/db';
+  import { isHidden, sensitiveIds } from '../lib/reveal.svelte';
+  import SensitiveNote from './SensitiveNote.svelte';
 
   let { m, sections }: { m: Manifest; sections: string[] } = $props();
   let rows = $state<Row[]>([]);
   let loaded = $state(false);
+  let sensitive = $state<Set<string>>(new Set());
 
   $effect(() => {
     (async () => {
       await useRelease(m);
       if (m.tables.phasing) {
         const list = sections.map((s) => `'${s}'`).join(',');
+        // before the rows, so a pair is never on screen without knowing whether its findings are hidden
+        sensitive = await sensitiveIds(m);
         rows = (await query(`SELECT * FROM phasing WHERE section IN (${list}) ORDER BY gene, a_pos, b_pos`)).rows;
       }
       loaded = true;
@@ -24,11 +29,15 @@
     different_copies: ['Different copies', 'warn', 'Reads show one change on each copy of the gene (“in trans”).'],
     not_linked: ['Not linked', '', 'No chain of reads connects the two changes, so which copy each sits on can’t be told from short reads.'],
   };
+  // A pair names its gene and both changes, so it stays hidden as long as either finding does.
+  const ids = (r: Row) => [`${r.a_ref_table}:${r.a_ref_key}`, `${r.b_ref_table}:${r.b_ref_key}`];
+  const serious = $derived(rows.filter((r) => ids(r).some((id) => sensitive.has(id))));
+  const shown = $derived(rows.filter((r) => !ids(r).some((id) => isHidden(sensitive.has(id), id))));
   // Linked pairs first, one card each; a gene's unlinked pairs fold into one card, so they don't bury the answers.
-  let linked = $derived(rows.filter((r) => r.relation !== 'not_linked'));
+  let linked = $derived(shown.filter((r) => r.relation !== 'not_linked'));
   let unlinked = $derived(
     Object.entries(
-      rows.filter((r) => r.relation === 'not_linked').reduce((acc: Record<string, Row[]>, r) => {
+      shown.filter((r) => r.relation === 'not_linked').reduce((acc: Record<string, Row[]>, r) => {
         (acc[r.gene] ??= []).push(r);
         return acc;
       }, {}),
@@ -38,7 +47,10 @@
 </script>
 
 {#if loaded && rows.length}
-  <div class="pairs">
+  {#if serious.length}
+    <SensitiveNote>{serious.length} pair{serious.length === 1 ? '' : 's'} here involve{serious.length === 1 ? 's' : ''} a finding about a serious condition and {serious.length === 1 ? 'is' : 'are'} hidden until you choose to look. None is a diagnosis.</SensitiveNote>
+  {/if}
+  <div class="rules">
     {#each linked as r (r.gene + r.a_pos + r.b_pos)}
       {@const rel = REL[r.relation] ?? [r.relation, '', '']}
       <div class="pair">
@@ -67,9 +79,8 @@
 {/if}
 
 <style>
-  .pairs { display: grid; gap: 8px; }
-  .pair { border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: var(--panel-2, var(--panel)); }
   .head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
   .head .pill { margin-left: auto; }
   p { margin: 4px 0; }
+  .rules + p { margin-top: 10px; }
 </style>

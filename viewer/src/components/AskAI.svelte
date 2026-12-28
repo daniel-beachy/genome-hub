@@ -1,6 +1,7 @@
 <script lang="ts">
   // "Ask AI" (ADR-027): copies one result as a ready-made prompt. Nothing is sent; the person pastes it where they like.
   import type { Manifest } from '../lib/data';
+  import Icon from './Icon.svelte';
   import { promptFor, copyText, type AskItem } from '../lib/askai';
 
   let { m, item }: { m: Manifest; item: () => AskItem | Promise<AskItem> } = $props();
@@ -15,7 +16,7 @@
 
 <button class="ask" onclick={ask}
   title="Copy this result, its grades, reasons and sources as a prompt for any AI assistant. Nothing is sent: pasting it into a cloud assistant shares this one result with that service.">
-  {state === 'copied' ? '✓ Copied — paste into your assistant' : state === 'failed' ? 'Couldn’t copy' : '✨ Ask AI'}
+  <Icon name={state === 'copied' ? 'check' : 'copy'} /> {state === 'copied' ? 'Copied — paste into your assistant' : state === 'failed' ? 'Couldn’t copy' : 'Ask AI'}
 </button>
 
 <style>

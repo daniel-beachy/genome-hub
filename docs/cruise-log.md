@@ -20,6 +20,8 @@ Newest last. One line per event: `YYYY-MM-DD HH:MM UTC | lock, done or blocked |
 2026-12-28 16:37 UTC | lock | B1
 2026-12-28 16:39 UTC | done | B1 | Merged, workflow started. Deficient and variable G6PD, positive HLA results, increased-risk MT-RNR1 and RYR1 susceptibility are now highlights; uncertain ones are not. The Overview map uses the same list, where before it also marked HLA negatives. 10 new tests, 5 fail on the old code; 236 pass. Not checked: a real PharmCAT run. wip-B1 is merged but could not be deleted from the cloud. Subagents: none
 2026-12-28 16:39 UTC | lock | B2
+2026-12-28 16:39 UTC | done | B2 | Merged. A removed result keeps its old sensitive flag, and a result or finding that stopped being sensitive is masked too, because the page still shows its old value. Tables without the flag work as before. Two new tests, one fails on the old code; 238 pass. Releases already published keep their old list. wip-B2 is merged, only local. Subagents: none
+2026-12-28 16:39 UTC | lock | B4 (B5 next)
 
 ## For the owner
 
